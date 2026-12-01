@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\PomodoroSession;
+use App\Services\PomodoroService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use InvalidArgumentException;
+
+class PomodoroController extends Controller
+{
+    public function __construct(private readonly PomodoroService $pomodoroService)
+    {
+    }
+
+    public function start(Request $request): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'session_type'        => ['required', Rule::in([
+                PomodoroSession::TYPE_FOCUS,
+                PomodoroSession::TYPE_SHORT_BREAK,
+                PomodoroSession::TYPE_LONG_BREAK,
+            ])],
+            'focus_task_id'       => ['nullable', 'integer', 'exists:focus_tasks,id'],
+            'youtube_playlist_id' => ['nullable', 'integer', 'exists:youtube_playlists,id'],
+        ]);
+
+        try {
+            $session = $this->pomodoroService->startSession(
+                user: $request->user(),
+                sessionType: $validated['session_type'],
+                focusTaskId: $validated['focus_task_id'] ?? null,
+                youtubePlaylistId: $validated['youtube_playlist_id'] ?? null,
+            );
+        } catch (InvalidArgumentException $e) {
+            return $request->expectsJson()
+                ? response()->json(['message' => $e->getMessage()], 422)
+                : back()->withErrors(['session_type' => $e->getMessage()]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'session'  => $session,
+                'amo_mood' => $request->user()->fresh()->amo_mood,
+            ]);
+        }
+
+        return back()->with('status', 'Sesi timer dimulai.');
+    }
+
+    public function complete(Request $request, PomodoroSession $session): JsonResponse|RedirectResponse
+    {
+        $this->authorizeOwner($request, $session->user_id);
+
+        $validated = $request->validate([
+            'actual_seconds' => ['nullable', 'integer', 'min:0', 'max:86400'],
+        ]);
+
+        $result = $this->pomodoroService->completeSession(
+            session: $session,
+            actualSeconds: $validated['actual_seconds'] ?? null,
+        );
+
+        if ($request->expectsJson()) {
+            return response()->json($result);
+        }
+
+        return back()->with('status', 'Sesi selesai! Kerja bagus.');
+    }
+
+    public function cancel(Request $request, PomodoroSession $session): JsonResponse|RedirectResponse
+    {
+        $this->authorizeOwner($request, $session->user_id);
+
+        $validated = $request->validate([
+            'actual_seconds' => ['nullable', 'integer', 'min:0', 'max:86400'],
+        ]);
+
+        $updated = $this->pomodoroService->cancelSession(
+            session: $session,
+            actualSeconds: $validated['actual_seconds'] ?? 0,
+        );
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'session'  => $updated,
+                'amo_mood' => $request->user()->fresh()->amo_mood,
+            ]);
+        }
+
+        return back()->with('status', 'Sesi dihentikan.');
+    }
+
+    public function updateSettings(Request $request): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validate([
+            'focus_duration'       => ['required', 'integer', 'min:1', 'max:180'],
+            'short_break_duration' => ['required', 'integer', 'min:1', 'max:60'],
+            'long_break_duration'  => ['required', 'integer', 'min:1', 'max:120'],
+            'long_break_interval'  => ['required', 'integer', 'min:1', 'max:12'],
+            'auto_start_breaks'    => ['nullable', 'boolean'],
+            'auto_start_pomodoros' => ['nullable', 'boolean'],
+            'amo_mood'             => ['nullable', Rule::in(['calm', 'locked-in', 'rest', 'celebrate'])],
+        ]);
+
+        $user = $request->user();
+        $user->update([
+            'focus_duration'       => $validated['focus_duration'],
+            'short_break_duration' => $validated['short_break_duration'],
+            'long_break_duration'  => $validated['long_break_duration'],
+            'long_break_interval'  => $validated['long_break_interval'],
+            'auto_start_breaks'    => $request->boolean('auto_start_breaks'),
+            'auto_start_pomodoros' => $request->boolean('auto_start_pomodoros'),
+            'amo_mood'             => $validated['amo_mood'] ?? $user->amo_mood,
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['user' => $user->fresh()]);
+        }
+
+        return back()->with('status', 'Pengaturan Pomodoro tersimpan.');
+    }
+
+    private function authorizeOwner(Request $request, int $ownerId): void
+    {
+        abort_unless($request->user()->id === $ownerId, 403);
+    }
+}
