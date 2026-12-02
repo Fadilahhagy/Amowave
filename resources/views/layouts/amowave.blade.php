@@ -1,36 +1,17 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Amowave')</title>
+    <title>@yield('title', 'Amowave — Focus Workspace')</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
-<body class="bg-[#F8FAFC] text-slate-800 antialiased selection:bg-sky-100 selection:text-sky-900">
-    <div class="min-h-screen flex flex-col">
-        @yield('topbar')
-
-        @if (session('status'))
-            <div class="max-w-[1440px] w-full mx-auto px-6 pt-4">
-                <div class="bg-sky-50 border border-sky-200 text-[#0284C7] text-sm px-4 py-2.5 rounded-xl">
-                    {{ session('status') }}
-                </div>
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div class="max-w-[1440px] w-full mx-auto px-6 pt-4">
-                <div class="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-4 py-2.5 rounded-xl">
-                    {{ $errors->first() }}
-                </div>
-            </div>
-        @endif
-
-        @yield('content')
-    </div>
-
+<body class="min-h-screen bg-[#FFFFFF] font-sans text-base text-slate-800 antialiased selection:bg-sky-100 selection:text-sky-900">
+    @yield('content')
     @stack('scripts')
 </body>
 </html>
