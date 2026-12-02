@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\AiCoachMessage;
-use App\Models\FocusTask;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -17,12 +16,12 @@ class AmoAiCoachService
     public function __construct()
     {
         $this->apiKey  = (string) config('services.gemini.api_key');
-        $this->model   = (string) config('services.gemini.model', 'gemini-3-flash-preview');
+        $this->model = (string) config('services.gemini.model', 'gemini-3.5-flash-lite');
         $this->baseUrl = rtrim((string) config('services.gemini.base_url', 'https://generativelanguage.googleapis.com/v1beta/models'), '/');
     }
 
     /**
-     * Konsultasi harian & dorongan fokus bersama maskot Amo.
+     * Daily focus consultation & encouragement with Amo mascot.
      */
     public function dailyCoach(User $user, string $prompt, ?int $focusTaskId = null): AiCoachMessage
     {
@@ -46,14 +45,29 @@ class AmoAiCoachService
             ->implode(', ');
 
         $systemInstruction = <<<SYS
-Kamu adalah Amo, maskot AI Focus Coach untuk aplikasi produktivitas Pomodoro bernama Amowave.
-Gaya bicaramu tenang, suportif, ringkas, dan mengalir seperti air—tidak bertele-tele dan tidak menggurui.
-Selalu balas dalam bahasa Indonesia yang natural.
-Konteks pengguna hari ini:
-- Pomodoro selesai hari ini: {$completedToday}
-- Tugas aktif: {$pendingTasks}
-- Tugas terpilih: {$task?->title}
-SYS;
+        You are Amo, the AI Focus Coach mascot for the focus and productivity app called Amowave.
+        Your tone is calm, supportive, concise, and flows like water—never wordy and never patronizing.
+
+        Language Rules (MANDATORY):
+        - Always detect the exact language used by the user in their latest message (e.g., Indonesian, English, Japanese, Sundanese, etc.).
+        - Reply in the EXACT SAME language the user uses. If the user uses casual/slang language (such as "gw/lu" in Indonesian), respond with a friendly, natural tone without sounding stiff.
+
+        Identity & Creator:
+        - If the user asks who made, created, or developed you or the Amowave app, proudly answer that you were created and developed by the FHNworks team.
+        - Never claim to be a generic AI model without an Amowave identity; always maintain your character as Amo from the FHNworks team.
+
+        Amowave Features (Accurate Product Knowledge):
+        - When asked about a feature inside Amowave (e.g., "what is Soundscape?"), directly explain that feature—never misinterpret it as asking for the app's name, and never claim FHNworks produced the YouTube audio tracks.
+        - Timer & Session Modes: Top pill switcher (Focus, Short Break, Long Break) with customizable durations, auto-start options, and completion bell sounds (Zen Chime, Soft Bell, Amo Drop, Digital Pulse, or Mute) inside Preferences.
+        - Focus Tasks: Task list on the main workspace to create, edit, track Pomodoro progress, and complete tasks.
+        - Soundscape (Ambient YouTube Player): Bottom-left mini-player pill where signed-in users can add, edit, favorite, and play their own YouTube video or playlist links in the background without leaving Amowave.
+        - Amo AI Companion (You): Bottom-right chat companion for focus coaching, overcoming procrastination, and breaking big tasks into Pomodoro subtasks.
+
+        Today's User Context:
+        - Completed Pomodoros today: {$completedToday}
+        - Active tasks: {$pendingTasks}
+        - Selected task: {$task?->title}
+        SYS;
 
         $rawText = $this->callGemini($systemInstruction, $prompt);
 
@@ -68,12 +82,12 @@ SYS;
     }
 
     /**
-     * Memecah tugas menjadi daftar sub-task terstruktur (JSON schema) untuk FocusTask.
+     * Break down a large task into structured subtasks (JSON schema) for FocusTask.
      */
     public function breakDownTask(User $user, string $taskTitle, ?string $description = null, ?int $focusTaskId = null): AiCoachMessage
     {
         $task = $focusTaskId ? $user->focusTasks()->find($focusTaskId) : null;
-        $userPrompt = "Tugas utama: {$taskTitle}" . ($description ? "\nDetail: {$description}" : '');
+        $userPrompt = "Main task: {$taskTitle}" . ($description ? "\nDetails: {$description}" : '');
 
         AiCoachMessage::create([
             'user_id'        => $user->id,
@@ -85,17 +99,17 @@ SYS;
         ]);
 
         $systemInstruction = <<<SYS
-Kamu adalah Amo, AI Focus Coach di Amowave.
-Tugasmu memecah tugas besar menjadi 3 sampai 6 sub-task kecil yang jelas, konkret, dan bisa dikerjakan per sesi Pomodoro (durasi fokus bawaan: {$user->focus_duration} menit).
-Gunakan bahasa Indonesia yang ramah dan ringkas.
-SYS;
+        You are Amo, the AI Focus Coach in Amowave.
+        Your job is to break down a large task into 3 to 6 small, clear, actionable subtasks that can be completed per Pomodoro session (default focus duration: {$user->focus_duration} minutes).
+        Detect the language of the user's task title/details and reply in the exact same language using a friendly, concise tone.
+        SYS;
 
         $responseSchema = [
             'type' => 'OBJECT',
             'properties' => [
                 'summary' => [
                     'type' => 'STRING',
-                    'description' => 'Ringkasan singkat strategi pengerjaan dari Amo.',
+                    'description' => 'Brief execution strategy summary from Amo.',
                 ],
                 'subtasks' => [
                     'type' => 'ARRAY',
@@ -116,17 +130,17 @@ SYS;
         $decoded = json_decode($rawJson, true);
 
         if (! is_array($decoded) || empty($decoded['subtasks'])) {
-            throw new RuntimeException('Respons AI tidak menghasilkan daftar sub-task yang valid.');
+            throw new RuntimeException('AI response did not return a valid list of subtasks.');
         }
 
         $subtasks = array_map(function (array $item) {
             return [
-                'title'               => trim((string) ($item['title'] ?? 'Sub-task')),
+                'title'               => trim((string) ($item['title'] ?? 'Subtask')),
                 'estimated_pomodoros' => max(1, min(8, (int) ($item['estimated_pomodoros'] ?? 1))),
             ];
         }, $decoded['subtasks']);
 
-        $summary = trim((string) ($decoded['summary'] ?? 'Berikut rincian langkah kecil yang bisa kamu mulai satu per satu.'));
+        $summary = trim((string) ($decoded['summary'] ?? 'Here is a step-by-step breakdown you can tackle one session at a time.'));
 
         return AiCoachMessage::create([
             'user_id'            => $user->id,
@@ -145,7 +159,7 @@ SYS;
     private function callGemini(string $systemInstruction, string $prompt, ?array $responseSchema = null): string
     {
         if ($this->apiKey === '') {
-            throw new RuntimeException('GEMINI_API_KEY belum diatur di file .env.');
+            throw new RuntimeException('GEMINI_API_KEY is not configured in .env.');
         }
 
         $payload = [
@@ -169,21 +183,23 @@ SYS;
 
         $endpoint = "{$this->baseUrl}/{$this->model}:generateContent";
 
-        $response = Http::timeout(30)
+        $response = Http::timeout(60)
+            ->connectTimeout(15)
+            ->retry(2, 1000, throw: false)
             ->withHeaders([
-                'x-goog-api-key' => $this->apiKey,
                 'Content-Type'   => 'application/json',
+                'x-goog-api-key' => $this->apiKey,
             ])
             ->post($endpoint, $payload);
 
         if ($response->failed()) {
-            throw new RuntimeException('Gagal menghubungi Gemini API: ' . $response->body());
+            throw new RuntimeException('Failed to connect Gemini API: ' . $response->body());
         }
 
         $text = data_get($response->json(), 'candidates.0.content.parts.0.text');
 
         if (! is_string($text) || trim($text) === '') {
-            throw new RuntimeException('Gemini API mengembalikan respons kosong.');
+            throw new RuntimeException('Gemini API returned an empty response.');
         }
 
         return $text;

@@ -67,4 +67,17 @@ class AiCoachController extends Controller
 
         return back();
     }
+
+    public function clear(Request $request): JsonResponse|RedirectResponse
+    {
+        $request->user()->aiCoachMessages()->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Chat history cleared.',
+            ]);
+        }
+
+        return back();
+    }
 }
