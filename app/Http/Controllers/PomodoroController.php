@@ -48,7 +48,7 @@ class PomodoroController extends Controller
             ]);
         }
 
-        return back()->with('status', 'Sesi timer dimulai.');
+        return back()->with('status', 'Timer session started.');
     }
 
     public function complete(Request $request, PomodoroSession $session): JsonResponse|RedirectResponse
@@ -68,7 +68,7 @@ class PomodoroController extends Controller
             return response()->json($result);
         }
 
-        return back()->with('status', 'Sesi selesai! Kerja bagus.');
+        return back()->with('status', 'Session completed! Great job.');
     }
 
     public function cancel(Request $request, PomodoroSession $session): JsonResponse|RedirectResponse
@@ -91,7 +91,7 @@ class PomodoroController extends Controller
             ]);
         }
 
-        return back()->with('status', 'Sesi dihentikan.');
+        return back()->with('status', 'Session stopped.');
     }
 
     public function updateSettings(Request $request): RedirectResponse|JsonResponse
@@ -118,14 +118,40 @@ class PomodoroController extends Controller
         ]);
 
         if ($request->expectsJson()) {
-            return response()->json(['user' => $user->fresh()]);
+            $freshUser = $user->fresh();
+
+            return response()->json([
+                'message'     => 'Preferences updated.',
+                'preferences' => [
+                    'focus_duration'       => $freshUser->focus_duration,
+                    'short_break_duration' => $freshUser->short_break_duration,
+                    'long_break_duration'  => $freshUser->long_break_duration,
+                    'long_break_interval'  => $freshUser->long_break_interval,
+                    'auto_start_breaks'    => (bool) $freshUser->auto_start_breaks,
+                    'auto_start_pomodoros' => (bool) $freshUser->auto_start_pomodoros,
+                    'amo_mood'             => $freshUser->amo_mood,
+                ],
+            ]);
         }
 
-        return back()->with('status', 'Pengaturan Pomodoro tersimpan.');
+        return back()->with('status', 'Preferences updated.');
     }
 
     private function authorizeOwner(Request $request, int $ownerId): void
     {
         abort_unless($request->user()->id === $ownerId, 403);
     }
+
+    public function clearToday(Request $request): JsonResponse
+        {
+            PomodoroSession::where('user_id', $request->user()->id)
+                ->where('session_type', 'focus')
+                ->where('status', 'completed')
+                ->whereDate('created_at', today())
+                ->delete();
+
+            return response()->json([
+                'completed_focus_today' => 0,
+            ]);
+        }
 }
