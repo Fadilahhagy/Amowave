@@ -23,6 +23,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/sessions/{session}/complete', [PomodoroController::class, 'complete'])->name('complete');
         Route::post('/sessions/{session}/cancel', [PomodoroController::class, 'cancel'])->name('cancel');
         Route::put('/settings', [PomodoroController::class, 'updateSettings'])->name('settings.update');
+        Route::delete('/sessions/today', [PomodoroController::class, 'clearToday'])
+            ->name('sessions.clear-today');
     });
 
     Route::post('/tasks', [FocusTaskController::class, 'store'])->name('tasks.store');
@@ -31,11 +33,13 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/tasks/subtasks/batch', [FocusTaskController::class, 'storeSubtasksBatch'])->name('tasks.subtasks.batch');
 
     Route::post('/playlists', [YoutubePlaylistController::class, 'store'])->name('playlists.store');
+    Route::put('/playlists/{playlist}', [YoutubePlaylistController::class, 'update'])->name('playlists.update');
     Route::patch('/playlists/{playlist}/favorite', [YoutubePlaylistController::class, 'toggleFavorite'])->name('playlists.favorite');
     Route::delete('/playlists/{playlist}', [YoutubePlaylistController::class, 'destroy'])->name('playlists.destroy');
 
     Route::post('/coach/chat', [AiCoachController::class, 'chat'])->name('coach.chat');
     Route::post('/coach/breakdown', [AiCoachController::class, 'breakdown'])->name('coach.breakdown');
+    Route::delete('/coach/messages', [AiCoachController::class, 'clear'])->name('coach.clear');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
