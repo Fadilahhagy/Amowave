@@ -10,6 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Cache;
 
 class PomodoroController extends Controller
 {
@@ -155,4 +157,87 @@ class PomodoroController extends Controller
                 'completed_focus_today' => 0,
             ]);
         }
+
+public function japanWallpapers(Request $request): JsonResponse
+{
+    $page = max(1, min(10, (int) $request->query('page', random_int(1, 5))));
+
+    $photos = Cache::remember("amowave_japan_wallpapers_p{$page}", now()->addHours(6), function () use ($page) {
+        try {
+            $response = Http::timeout(6)
+                ->withHeaders([
+                    'Accept' => 'application/json',
+                    'User-Agent' => 'AmowaveFocusStudio/1.0',
+                ])
+                ->get('https://unsplash.com/napi/search/photos', [
+                    'query' => 'japan calm scenery',
+                    'license' => 'free',
+                    'orientation' => 'landscape',
+                    'per_page' => 12,
+                    'page' => $page,
+                ]);
+
+            if ($response->successful()) {
+                return collect($response->json('results', []))
+                    ->filter(fn ($item) => !empty($item['urls']['regular']))
+                    ->map(fn ($item) => [
+                        'id' => $item['id'],
+                        'title' => str($item['alt_description'] ?? $item['description'] ?? 'Japan Scenery')->limit(32)->title()->toString(),
+                        'thumb' => $item['urls']['small'],
+                        'url' => $item['urls']['regular'],
+                        'author' => $item['user']['name'] ?? 'Unsplash',
+                        'link' => $item['links']['html'] ?? 'https://unsplash.com/s/photos/japan?license=free',
+                    ])
+                    ->values()
+                    ->all();
+            }
+        } catch (\Throwable $e) {
+            // Fall through to curated free Unsplash Japan presets
+        }
+
+        return [];
+    });
+
+    // Curated free-license Japan photos from Unsplash as instant fallback
+    if (empty($photos)) {
+        $photos = [
+            [
+                'id' => 'jp-fuji-mist',
+                'title' => 'Mount Fuji Dawn',
+                'thumb' => 'https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?auto=format&fit=crop&w=400&q=75',
+                'url' => 'https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?auto=format&fit=crop&w=1920&q=85',
+                'author' => 'JJ Ying',
+                'link' => 'https://unsplash.com/s/photos/japan?license=free',
+            ],
+            [
+                'id' => 'jp-kyoto-street',
+                'title' => 'Kyoto Quiet Alley',
+                'thumb' => 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=400&q=75',
+                'url' => 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1920&q=85',
+                'author' => 'Su San Lee',
+                'link' => 'https://unsplash.com/s/photos/japan?license=free',
+            ],
+            [
+                'id' => 'jp-arashiyama',
+                'title' => 'Arashiyama Bamboo',
+                'thumb' => 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=400&q=75',
+                'url' => 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=1920&q=85',
+                'author' => 'Jezael Melgoza',
+                'link' => 'https://unsplash.com/s/photos/japan?license=free',
+            ],
+            [
+                'id' => 'jp-torii-lake',
+                'title' => 'Hakone Lakeside Torii',
+                'thumb' => 'https://images.unsplash.com/photo-1528360983277-13d401cdc186?auto=format&fit=crop&w=400&q=75',
+                'url' => 'https://images.unsplash.com/photo-1528360983277-13d401cdc186?auto=format&fit=crop&w=1920&q=85',
+                'author' => 'Tianshu Liu',
+                'link' => 'https://unsplash.com/s/photos/japan?license=free',
+            ],
+        ];
+    }
+
+    return response()->json([
+        'photos' => $photos,
+    ]);
+}
 }
