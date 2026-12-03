@@ -221,31 +221,48 @@
 
         {{-- Primary Timer Action Controls --}}
         <div class="flex items-center justify-center gap-3">
+            {{-- Start Button (Idle state) --}}
             <button type="button"
-                    x-show="!isRunning"
+                    x-show="!isRunning && !isPaused"
                     @click="startTimer()"
                     class="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full bg-slate-950 hover:bg-slate-800 active:scale-[0.98] text-white text-sm font-medium tracking-tight shadow-[0_10px_28px_-8px_rgba(15,23,42,0.3)] transition-all duration-200 cursor-pointer">
                 <x-lucide-play class="w-4 h-4 stroke-none fill-white" />
                 <span x-text="sessionType === 'focus' ? 'Start Focus' : 'Start Break'"></span>
             </button>
 
-            <template x-if="isRunning">
-                <div class="flex items-center gap-2.5">
-                    <button type="button"
-                            @click="completeTimer(false)"
-                            class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-slate-950 hover:bg-slate-800 active:scale-[0.98] text-white text-xs font-medium tracking-tight shadow-[0_8px_24px_-6px_rgba(15,23,42,0.28)] transition-all duration-200 cursor-pointer">
-                        <x-lucide-check class="w-4 h-4" />
-                        <span>Complete</span>
-                    </button>
+            {{-- Pause & Reset Buttons (Running state) --}}
+            <div x-show="isRunning" x-cloak class="flex items-center gap-2.5">
+                <button type="button"
+                        @click="pauseTimer()"
+                        class="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-slate-950 hover:bg-slate-800 active:scale-[0.98] text-white text-xs font-medium tracking-tight shadow-[0_8px_24px_-6px_rgba(15,23,42,0.28)] transition-all duration-200 cursor-pointer">
+                    <x-lucide-pause class="w-3.5 h-3.5 stroke-none fill-white" />
+                    <span>Pause</span>
+                </button>
 
-                    <button type="button"
-                            @click="cancelTimer()"
-                            class="inline-flex items-center gap-1.5 px-5 py-3 rounded-full bg-white/85 hover:bg-white border border-slate-900/[0.08] text-slate-600 hover:text-slate-950 text-xs font-medium tracking-tight transition-all duration-200 cursor-pointer">
-                        <x-lucide-x class="w-3.5 h-3.5" />
-                        <span>Reset</span>
-                    </button>
-                </div>
-            </template>
+                <button type="button"
+                        @click="cancelTimer()"
+                        class="inline-flex items-center gap-1.5 px-5 py-3 rounded-full bg-white/85 hover:bg-white border border-slate-900/[0.08] text-slate-600 hover:text-slate-950 text-xs font-medium tracking-tight transition-all duration-200 cursor-pointer">
+                    <x-lucide-rotate-ccw class="w-3.5 h-3.5" />
+                    <span>Reset</span>
+                </button>
+            </div>
+
+            {{-- Resume & Reset Buttons (Paused state) --}}
+            <div x-show="!isRunning && isPaused" x-cloak class="flex items-center gap-2.5">
+                <button type="button"
+                        @click="resumeTimer()"
+                        class="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-slate-950 hover:bg-sky-600 active:scale-[0.98] text-white text-xs font-medium tracking-tight shadow-[0_8px_24px_-6px_rgba(15,23,42,0.28)] transition-all duration-200 cursor-pointer">
+                    <x-lucide-play class="w-3.5 h-3.5 stroke-none fill-white" />
+                    <span>Resume</span>
+                </button>
+
+                <button type="button"
+                        @click="cancelTimer()"
+                        class="inline-flex items-center gap-1.5 px-5 py-3 rounded-full bg-white/85 hover:bg-white border border-slate-900/[0.08] text-slate-600 hover:text-slate-950 text-xs font-medium tracking-tight transition-all duration-200 cursor-pointer">
+                    <x-lucide-rotate-ccw class="w-3.5 h-3.5" />
+                    <span>Reset</span>
+                </button>
+            </div>
         </div>
     </main>
 

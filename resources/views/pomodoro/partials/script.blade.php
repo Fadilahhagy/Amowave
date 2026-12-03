@@ -7,17 +7,21 @@ function amowavePomodoro(config) {
         sessionId: config.sessionId,
         sessionType: config.sessionType || 'focus',
         remainingSeconds: config.remainingSeconds,
-        isRunning: config.isRunning,
+        isRunning: Boolean(config.isRunning),
+        isPaused: false,
         selectedPlaylistId: config.selectedPlaylistId,
         completedFocusToday: config.completedFocusToday,
-        autoStartBreaks: config.autoStartBreaks,
-        autoStartPomodoros: config.autoStartPomodoros,
+        autoStartBreaks: Boolean(config.autoStartBreaks),
+        autoStartPomodoros: Boolean(config.autoStartPomodoros),
         durations: config.durations,
         playlists: config.playlists || [],
         coachMessages: config.coachMessages || [],
         routes: config.routes,
-        
+
+        // Confirmation & loading states
         coachClearing: false,
+        confirmClearChat: false,
+        confirmClearTimeout: null,
         confirmClearSessions: false,
         confirmClearSessionsTimeout: null,
 
@@ -36,14 +40,11 @@ function amowavePomodoro(config) {
         preferencesError: '',
         preferencesSavedToast: false,
 
+        // UI & Coach states
         timerInterval: null,
         timerSwitching: false,
         settingsOpen: false,
-        coachTab: 'daily_coach',
         coachPrompt: '',
-        breakdownTitle: '',
-        breakdownDesc: '',
-        breakdownParentId: null,
         coachLoading: false,
         theme: 'pure',
         activeDrawer: null,
@@ -55,40 +56,11 @@ function amowavePomodoro(config) {
             "Yayy, even a teeny-tiny focus session counts! Let's do our best~!",
         ],
 
-        scrollCoachToBottom() {
-            this.$nextTick(() => {
-                if (this.$refs.coachFeed) {
-                    this.$refs.coachFeed.scrollTop = this.$refs.coachFeed.scrollHeight;
-                }
-            });
-        },
-
-        get amoBubbleText() {
-            if (this.amoMood === 'locked-in') {
-                return "Shhh~ Amo is locking in with you! Ganbatte~!";
-            }
-            if (this.amoMood === 'rest') {
-                return "Phew~ time to take a deep breath and sip some water, okay? ♡";
-            }
-            if (this.amoMood === 'celebrate') {
-                return "Yaaay!! We did it! You're so awesome, yay~!";
-            }
-            return this.amoBubbles[this.amoBubbleIndex % this.amoBubbles.length];
-        },
-
-        handleAmoClick() {
-            this.amoBubbleIndex++;
-            this.amoBubbleVisible = true;
-            this.activeDrawer = (this.activeDrawer === 'coach') ? null : 'coach';
-            if (this.activeDrawer === 'coach') {
-                this.scrollCoachToBottom();
-            }
-        },
-
         init() {
             if (this.isRunning) {
                 this.startTicking();
             }
+
             setTimeout(() => {
                 if (this.activeDrawer !== 'coach') {
                     this.amoBubbleVisible = false;
@@ -106,10 +78,257 @@ function amowavePomodoro(config) {
             });
         },
 
+        // ================= COMPUTED GETTERS =================
+
+        get formattedTime() {
+            const mins = Math.floor(Math.max(0, this.remainingSeconds) / 60);
+            const secs = Math.max(0, this.remainingSeconds) % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        },
+
+        get statusCaption() {
+            if (this.isRunning) {
+                return this.sessionType === 'focus'
+                    ? 'Amo is cheering your focus wave~!'
+                    : 'Comfy break time~ stretch a little!';
+            }
+            if (this.isPaused) {
+                return 'Paused~ take a breather whenever you need!';
+            }
+            const labels = {
+                focus: 'Ready for a calm focus splash~',
+                short_break: 'Short break time~ recharge your sparkles!',
+                long_break: 'Big cozy break~ you earned it!',
+            };
+            return labels[this.sessionType] || 'Ready whenever you are~!';
+        },
+
+        get amoBubbleText() {
+            if (this.amoMood === 'locked-in') {
+                return "Shhh~ Amo is locking in with you! Ganbatte~!";
+            }
+            if (this.amoMood === 'rest') {
+                return "Phew~ time to take a deep breath and sip some water, okay? ♡";
+            }
+            if (this.amoMood === 'celebrate') {
+                return "Yaaay!! We did it! You're so awesome, yay~!";
+            }
+            return this.amoBubbles[this.amoBubbleIndex % this.amoBubbles.length];
+        },
+
+        get activePlaylist() {
+            return this.playlists.find(p => p.id === this.selectedPlaylistId) || null;
+        },
+
+        // ================= TIMER CONTROLS =================
+
+        switchMode(type) {
+            if (this.sessionType === type && !this.isRunning && !this.isPaused) return;
+
+            if (this.isRunning) {
+                clearInterval(this.timerInterval);
+            }
+
+            this.isRunning = false;
+            this.isPaused = false;
+            this.sessionId = null;
+
+            this.timerSwitching = true;
+            setTimeout(() => {
+                this.sessionType = type;
+                this.remainingSeconds = (this.durations[type] || 25) * 60;
+                this.amoMood = type === 'focus' ? 'calm' : 'rest';
+                this.timerSwitching = false;
+            }, 150);
+        },
+
+        startTicking() {
+            clearInterval(this.timerInterval);
+            this.timerInterval = setInterval(() => {
+                if (this.remainingSeconds > 0) {
+                    this.remainingSeconds--;
+                } else {
+                    clearInterval(this.timerInterval);
+                    this.playBellNotification();
+                    this.completeTimer(true);
+                }
+            }, 1000);
+        },
+
+        async startTimer() {
+            // 1. Start UI timer immediately (0ms perceived latency)
+            const targetSeconds = (this.durations[this.sessionType] || 25) * 60;
+            this.remainingSeconds = targetSeconds;
+            this.isPaused = false;
+            this.isRunning = true;
+            this.amoMood = this.sessionType === 'focus' ? 'locked-in' : 'rest';
+            this.startTicking();
+
+            if (!this.isAuthenticated) return;
+
+            // 2. Sync session creation with Laravel in the background
+            try {
+                const res = await fetch(this.routes.startSession, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrf,
+                    },
+                    body: JSON.stringify({
+                        session_type: this.sessionType,
+                        youtube_playlist_id: this.selectedPlaylistId,
+                    }),
+                });
+
+                if (!res.ok) {
+                    clearInterval(this.timerInterval);
+                    this.isRunning = false;
+                    this.amoMood = this.sessionType === 'focus' ? 'calm' : 'rest';
+                    return;
+                }
+
+                const data = await res.json();
+                this.sessionId = data.session.id;
+                if (data.amo_mood) {
+                    this.amoMood = data.amo_mood;
+                }
+            } catch (_) {
+                clearInterval(this.timerInterval);
+                this.isRunning = false;
+            }
+        },
+
+        pauseTimer() {
+            if (!this.isRunning) return;
+            clearInterval(this.timerInterval);
+            this.isRunning = false;
+            this.isPaused = true;
+            this.amoMood = 'calm';
+        },
+
+        resumeTimer() {
+            if (this.isRunning || !this.isPaused) return;
+            this.isRunning = true;
+            this.isPaused = false;
+            this.amoMood = this.sessionType === 'focus' ? 'locked-in' : 'rest';
+            this.startTicking();
+        },
+
+        async completeTimer(autoTriggered = false) {
+            clearInterval(this.timerInterval);
+
+            const activeSessionId = this.sessionId;
+            const prevType = this.sessionType;
+            const prevCompleted = this.completedFocusToday;
+
+            // 1. Update UI immediately (0ms perceived latency)
+            this.isRunning = false;
+            this.isPaused = false;
+            this.sessionId = null;
+
+            const optimisticNextType = prevType === 'focus' ? 'short_break' : 'focus';
+            if (prevType === 'focus') {
+                this.completedFocusToday++;
+                this.amoMood = 'celebrate';
+            } else {
+                this.amoMood = 'calm';
+            }
+            this.sessionType = optimisticNextType;
+            this.remainingSeconds = (this.durations[optimisticNextType] || 25) * 60;
+
+            if (!this.isAuthenticated || !activeSessionId) {
+                if (autoTriggered) {
+                    if (optimisticNextType !== 'focus' && this.autoStartBreaks) this.startTimer();
+                    else if (optimisticNextType === 'focus' && this.autoStartPomodoros) this.startTimer();
+                }
+                return;
+            }
+
+            // 2. Sync completion with Laravel in the background
+            try {
+                const url = this.routes.completeSessionTemplate.replace('__ID__', activeSessionId);
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrf,
+                    },
+                    body: JSON.stringify({}),
+                });
+
+                if (!res.ok) {
+                    this.completedFocusToday = prevCompleted;
+                    return;
+                }
+
+                const data = await res.json();
+                this.completedFocusToday = data.completed_focus_today ?? this.completedFocusToday;
+                if (data.amo_mood) this.amoMood = data.amo_mood;
+
+                const serverNextType = data.recommended_next_type || optimisticNextType;
+                if (!this.isRunning && serverNextType !== this.sessionType) {
+                    this.sessionType = serverNextType;
+                    this.remainingSeconds = (this.durations[serverNextType] || 25) * 60;
+                }
+
+                if (autoTriggered) {
+                    if (serverNextType !== 'focus' && this.autoStartBreaks) {
+                        this.startTimer();
+                    } else if (serverNextType === 'focus' && this.autoStartPomodoros) {
+                        this.startTimer();
+                    }
+                }
+            } catch (_) {
+                this.completedFocusToday = prevCompleted;
+            }
+        },
+
+        async cancelTimer() {
+            clearInterval(this.timerInterval);
+
+            const activeSessionId = this.sessionId;
+
+            // 1. Reset UI immediately with smooth clock transition
+            this.isRunning = false;
+            this.isPaused = false;
+            this.sessionId = null;
+
+            this.timerSwitching = true;
+            setTimeout(() => {
+                this.remainingSeconds = (this.durations[this.sessionType] || 25) * 60;
+                this.amoMood = this.sessionType === 'focus' ? 'calm' : 'rest';
+                this.timerSwitching = false;
+            }, 150);
+
+            if (!this.isAuthenticated || !activeSessionId) return;
+
+            // 2. Sync cancellation in the background
+            try {
+                const url = this.routes.cancelSessionTemplate.replace('__ID__', activeSessionId);
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrf,
+                    },
+                    body: JSON.stringify({}),
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    if (!this.isRunning && !this.isPaused && data.amo_mood) {
+                        this.amoMood = data.amo_mood;
+                    }
+                }
+            } catch (_) {}
+        },
+
         async clearTodaySessions() {
             if (this.completedFocusToday <= 0) return;
 
-            // First click: arm inline confirmation for 3 seconds
             if (!this.confirmClearSessions) {
                 this.confirmClearSessions = true;
                 clearTimeout(this.confirmClearSessionsTimeout);
@@ -119,7 +338,6 @@ function amowavePomodoro(config) {
                 return;
             }
 
-            // Second click: reset counter immediately (Optimistic UI)
             clearTimeout(this.confirmClearSessionsTimeout);
             this.confirmClearSessions = false;
             const prevCount = this.completedFocusToday;
@@ -144,52 +362,7 @@ function amowavePomodoro(config) {
             }
         },
 
-        get formattedTime() {
-            const mins = Math.floor(Math.max(0, this.remainingSeconds) / 60);
-            const secs = Math.max(0, this.remainingSeconds) % 60;
-            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-        },
-
-        switchMode(type) {
-            if (this.sessionType === type && !this.isRunning) return;
-
-            if (this.isRunning) {
-                clearInterval(this.timerInterval);
-                this.isRunning = false;
-                this.sessionId = null;
-            }
-
-            // Trigger smooth ease-in-out clock transition
-            this.timerSwitching = true;
-            setTimeout(() => {
-                this.sessionType = type;
-                this.remainingSeconds = (this.durations[type] || 25) * 60;
-                this.amoMood = type === 'focus' ? 'calm' : 'rest';
-                this.timerSwitching = false;
-            }, 150);
-        },
-
-        get statusCaption() {
-            if (this.isRunning) {
-                return this.sessionType === 'focus'
-                    ? 'Amo is cheering your focus wave~!'
-                    : 'Comfy break time~ stretch a little!';
-            }
-            const label = {
-                focus: 'Ready for a calm focus splash~',
-                short_break: 'Short break time~ recharge your sparkles!',
-                long_break: 'Big cozy break~ you earned it!',
-            };
-            return label[this.sessionType] || 'Ready whenever you are~!';
-        },
-
-        get activePlaylist() {
-            return this.playlists.find(p => p.id === this.selectedPlaylistId) || null;
-        },
-
-        selectPlaylist(id) {
-            this.selectedPlaylistId = id;
-        },
+        // ================= SOUNDSCAPE & PLAYLISTS =================
 
         async savePlaylist() {
             if (this.playlistSaving) return;
@@ -282,7 +455,6 @@ function amowavePomodoro(config) {
         },
 
         async toggleFavoritePlaylist(pl) {
-            // Optimistic UI update for instant feedback
             const prev = pl.is_favorite;
             pl.is_favorite = !prev;
 
@@ -337,10 +509,12 @@ function amowavePomodoro(config) {
             }
         },
 
+        // ================= BELL & PREFERENCES =================
+
         setBellSound(soundKey) {
             this.bellSound = soundKey;
             localStorage.setItem('amowave_bell_sound', soundKey);
-            this.playBellNotification(soundKey); // Preview sound immediately on selection
+            this.playBellNotification(soundKey);
         },
 
         playBellNotification(preset = null) {
@@ -370,15 +544,12 @@ function amowavePomodoro(config) {
             };
 
             if (type === 'zen_chime') {
-                // Soft harmonic chime (C5 + G5)
                 playTone(523.25, now, 1.8, 'sine', 0.22);
                 playTone(783.99, now + 0.12, 2.0, 'sine', 0.14);
             } else if (type === 'soft_bell') {
-                // Crystal bell (E5 -> B5)
                 playTone(659.25, now, 1.2, 'triangle', 0.2);
                 playTone(987.77, now + 0.18, 1.5, 'sine', 0.18);
             } else if (type === 'water_drop') {
-                // Amo water droplet effect (fast upward pitch glide)
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
                 osc.type = 'sine';
@@ -394,180 +565,9 @@ function amowavePomodoro(config) {
                 osc.start(now);
                 osc.stop(now + 0.4);
             } else if (type === 'digital_pulse') {
-                // Minimalist double beep
                 playTone(880, now, 0.18, 'sine', 0.18);
                 playTone(880, now + 0.24, 0.22, 'sine', 0.22);
             }
-        },
-
-        switchMode(type) {
-            if (this.isRunning) return;
-            this.sessionType = type;
-            this.remainingSeconds = (this.durations[type] || 25) * 60;
-            this.amoMood = type === 'focus' ? 'calm' : 'rest';
-        },
-
-        startTicking() {
-            clearInterval(this.timerInterval);
-            this.timerInterval = setInterval(() => {
-                if (this.remainingSeconds > 0) {
-                    this.remainingSeconds--;
-                } else {
-                    clearInterval(this.timerInterval);
-                    this.playBellNotification();
-                    this.completeTimer(true);
-                }
-            }, 1000);
-        },
-
-        async startTimer() {
-            // 1. Start UI timer immediately (0ms perceived latency)
-            const targetSeconds = (this.durations[this.sessionType] || 25) * 60;
-            this.remainingSeconds = targetSeconds;
-            this.isRunning = true;
-            this.amoMood = this.sessionType === 'focus' ? 'locked-in' : 'rest';
-            this.startTicking();
-
-            if (!this.isAuthenticated) return;
-
-            // 2. Sync session creation with Laravel in the background
-            try {
-                const res = await fetch(this.routes.startSession, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': this.csrf,
-                    },
-                    body: JSON.stringify({
-                        session_type: this.sessionType,
-                        youtube_playlist_id: this.selectedPlaylistId,
-                    }),
-                });
-
-                if (!res.ok) {
-                    // Rollback UI if server rejects the request
-                    clearInterval(this.timerInterval);
-                    this.isRunning = false;
-                    this.amoMood = this.sessionType === 'focus' ? 'calm' : 'rest';
-                    return;
-                }
-
-                const data = await res.json();
-                this.sessionId = data.session.id;
-                if (data.amo_mood) {
-                    this.amoMood = data.amo_mood;
-                }
-            } catch (_) {
-                clearInterval(this.timerInterval);
-                this.isRunning = false;
-            }
-        },
-
-        async completeTimer(autoTriggered = false) {
-            clearInterval(this.timerInterval);
-
-            const activeSessionId = this.sessionId;
-            const prevType = this.sessionType;
-            const prevCompleted = this.completedFocusToday;
-
-            // 1. Update UI immediately (0ms perceived latency)
-            this.isRunning = false;
-            this.sessionId = null;
-
-            const optimisticNextType = prevType === 'focus' ? 'short_break' : 'focus';
-            if (prevType === 'focus') {
-                this.completedFocusToday++;
-                this.amoMood = 'celebrate';
-            } else {
-                this.amoMood = 'calm';
-            }
-            this.sessionType = optimisticNextType;
-            this.remainingSeconds = (this.durations[optimisticNextType] || 25) * 60;
-
-            if (!this.isAuthenticated || !activeSessionId) {
-                if (autoTriggered) {
-                    if (optimisticNextType !== 'focus' && this.autoStartBreaks) this.startTimer();
-                    else if (optimisticNextType === 'focus' && this.autoStartPomodoros) this.startTimer();
-                }
-                return;
-            }
-
-            // 2. Sync completion with Laravel in the background
-            try {
-                const url = this.routes.completeSessionTemplate.replace('__ID__', activeSessionId);
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': this.csrf,
-                    },
-                    body: JSON.stringify({}),
-                });
-
-                if (!res.ok) {
-                    // Rollback counter if server failed to save
-                    this.completedFocusToday = prevCompleted;
-                    return;
-                }
-
-                const data = await res.json();
-                this.completedFocusToday = data.completed_focus_today ?? this.completedFocusToday;
-                if (data.amo_mood) this.amoMood = data.amo_mood;
-
-                // Reconcile if backend recommends long_break instead of short_break
-                const serverNextType = data.recommended_next_type || optimisticNextType;
-                if (!this.isRunning && serverNextType !== this.sessionType) {
-                    this.sessionType = serverNextType;
-                    this.remainingSeconds = (this.durations[serverNextType] || 25) * 60;
-                }
-
-                if (autoTriggered) {
-                    if (serverNextType !== 'focus' && this.autoStartBreaks) {
-                        this.startTimer();
-                    } else if (serverNextType === 'focus' && this.autoStartPomodoros) {
-                        this.startTimer();
-                    }
-                }
-            } catch (_) {
-                this.completedFocusToday = prevCompleted;
-            }
-        },
-
-        async cancelTimer() {
-            clearInterval(this.timerInterval);
-
-            const activeSessionId = this.sessionId;
-
-            // 1. Reset UI immediately (0ms perceived latency)
-            this.isRunning = false;
-            this.sessionId = null;
-            this.remainingSeconds = (this.durations[this.sessionType] || 25) * 60;
-            this.amoMood = this.sessionType === 'focus' ? 'calm' : 'rest';
-
-            if (!this.isAuthenticated || !activeSessionId) return;
-
-            // 2. Sync cancellation in the background
-            try {
-                const url = this.routes.cancelSessionTemplate.replace('__ID__', activeSessionId);
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': this.csrf,
-                    },
-                    body: JSON.stringify({}),
-                });
-
-                if (res.ok) {
-                    const data = await res.json();
-                    if (!this.isRunning && data.amo_mood) {
-                        this.amoMood = data.amo_mood;
-                    }
-                }
-            } catch (_) {}
         },
 
         async savePreferences(event) {
@@ -579,14 +579,13 @@ function amowavePomodoro(config) {
             const formData = new FormData(form);
             const payload = Object.fromEntries(formData.entries());
 
-            // Normalize boolean checkboxes (unchecked boxes are omitted by FormData)
             form.querySelectorAll('input[type="checkbox"]').forEach(cb => {
                 payload[cb.name] = cb.checked ? 1 : 0;
             });
 
             try {
-                const res = await fetch('{{ route('pomodoro.settings.update') }}', {
-                    method: 'POST', // Laravel spoofs PUT/PATCH via _method in payload
+                const res = await fetch(this.routes.updateSettings, {
+                    method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json',
@@ -603,7 +602,6 @@ function amowavePomodoro(config) {
                     return;
                 }
 
-                // Sync updated settings from server response into Alpine durations & state
                 const prefs = data.preferences || {};
                 if (prefs.focus_duration) this.durations.focus = Number(prefs.focus_duration);
                 if (prefs.short_break_duration) this.durations.short_break = Number(prefs.short_break_duration);
@@ -612,27 +610,42 @@ function amowavePomodoro(config) {
                 this.autoStartPomodoros = Boolean(prefs.auto_start_pomodoros);
                 if (prefs.amo_mood) this.amoMood = prefs.amo_mood;
 
-                // Immediately update active countdown display if timer is currently paused
-                if (!this.isRunning) {
+                if (!this.isRunning && !this.isPaused) {
                     this.remainingSeconds = (this.durations[this.sessionType] || 25) * 60;
                 }
 
-                // Close settings modal and trigger confirmation toast
                 this.settingsOpen = false;
                 this.preferencesSavedToast = true;
                 setTimeout(() => { this.preferencesSavedToast = false; }, 2500);
-            } catch (err) {
-                console.error('Failed to update preferences:', err);
+            } catch (_) {
                 this.preferencesError = 'Network error occurred. Please try again.';
             } finally {
                 this.preferencesSaving = false;
             }
         },
 
+        // ================= AMO AI COACH =================
+
+        handleAmoClick() {
+            this.amoBubbleIndex++;
+            this.amoBubbleVisible = true;
+            this.activeDrawer = (this.activeDrawer === 'coach') ? null : 'coach';
+            if (this.activeDrawer === 'coach') {
+                this.scrollCoachToBottom();
+            }
+        },
+
+        scrollCoachToBottom() {
+            this.$nextTick(() => {
+                if (this.$refs.coachFeed) {
+                    this.$refs.coachFeed.scrollTop = this.$refs.coachFeed.scrollHeight;
+                }
+            });
+        },
+
         formatCoachMessage(text) {
             if (!text) return '';
 
-            // 1. Escape raw HTML first to prevent XSS
             const escaped = text
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
@@ -640,7 +653,6 @@ function amowavePomodoro(config) {
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#039;');
 
-            // 2. Parse safe inline Markdown (**bold**, *italic*, `code`, and bullet points)
             return escaped
                 .replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-slate-900">$1</strong>')
                 .replace(/(?<!\*)\*(?!\s)(.+?)(?<!\s)\*(?!\*)/g, '<em class="italic">$1</em>')
@@ -693,63 +705,9 @@ function amowavePomodoro(config) {
             }
         },
 
-        async requestBreakdown() {
-            if (!this.isAuthenticated) {
-                window.location.href = this.routes.login;
-                return;
-            }
-            if (!this.breakdownTitle.trim() || this.coachLoading) return;
-            this.coachLoading = true;
-            const title = this.breakdownTitle.trim();
-            const desc = this.breakdownDesc.trim() || null;
-            const parentId = this.breakdownParentId;
-
-            this.coachMessages.push({
-                id: 'temp-b-' + Date.now(),
-                role: 'user',
-                content: `Break down: ${title}`,
-            });
-            this.scrollCoachToBottom();
-
-            try {
-                const res = await fetch(this.routes.coachBreakdown, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': this.csrf,
-                    },
-                    body: JSON.stringify({
-                        task_title: title,
-                        description: desc,
-                        focus_task_id: parentId,
-                    }),
-                });
-                const data = await res.json();
-                if (res.ok && data.message) {
-                    data.message._source_title = title;
-                    data.message._source_parent_id = parentId;
-                    this.coachMessages.push(data.message);
-                    this.breakdownTitle = '';
-                    this.breakdownDesc = '';
-                    this.breakdownParentId = null;
-                } else {
-                    this.coachMessages.push({
-                        id: 'err-b-' + Date.now(),
-                        role: 'assistant',
-                        content: data.message || "Oopsie~ Amo couldn't split that up just now!",
-                    });
-                }
-            } finally {
-                this.coachLoading = false;
-                this.scrollCoachToBottom();
-            }
-        },
-
         async clearCoachChat() {
             if (!this.isAuthenticated || this.coachClearing || !this.coachMessages.length) return;
 
-            // First click: arm confirmation state for 3 seconds
             if (!this.confirmClearChat) {
                 this.confirmClearChat = true;
                 clearTimeout(this.confirmClearTimeout);
@@ -759,7 +717,6 @@ function amowavePomodoro(config) {
                 return;
             }
 
-            // Second click: execute clear request
             clearTimeout(this.confirmClearTimeout);
             this.confirmClearChat = false;
             this.coachClearing = true;
