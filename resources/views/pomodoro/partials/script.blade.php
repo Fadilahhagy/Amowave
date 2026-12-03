@@ -46,7 +46,15 @@ function amowavePomodoro(config) {
         settingsOpen: false,
         coachPrompt: '',
         coachLoading: false,
-        theme: 'pure',
+        theme: localStorage.getItem('amowave_theme') || 'pure',
+        bgPhoto: JSON.parse(localStorage.getItem('amowave_bg_photo') || 'null'),
+        hudDark: localStorage.getItem('amowave_hud_dark') === 'true',
+        bgVeil: localStorage.getItem('amowave_bg_veil') || 'soft',
+        whiteText: localStorage.getItem('amowave_white_text') === 'true',
+        wallpaperPickerOpen: false,
+        wallpapersLoading: false,
+        wallpaperPage: 1,
+        japanPhotos: [],
         activeDrawer: null,
         amoBubbleVisible: true,
         amoBubbleIndex: 0,
@@ -736,6 +744,63 @@ function amowavePomodoro(config) {
                 }
             } finally {
                 this.coachClearing = false;
+            }
+        },
+
+        // ================= BACKGROUND & JAPAN WALLPAPERS =================
+
+        selectOriginalTheme(themeName) {
+            this.theme = themeName;
+            this.bgPhoto = null;
+            this.hudDark = false;
+            localStorage.setItem('amowave_theme', themeName);
+            localStorage.removeItem('amowave_bg_photo');
+            localStorage.setItem('amowave_hud_dark', 'false');
+        },
+
+        setHudDark(isDark) {
+            this.hudDark = Boolean(isDark);
+            localStorage.setItem('amowave_hud_dark', String(this.hudDark));
+        },
+
+        selectJapanPhoto(photo) {
+            this.bgPhoto = photo;
+            localStorage.setItem('amowave_bg_photo', JSON.stringify(photo));
+        },
+
+        async toggleWallpaperPicker() {
+            this.wallpaperPickerOpen = !this.wallpaperPickerOpen;
+            if (this.wallpaperPickerOpen && !this.japanPhotos.length) {
+                await this.fetchJapanWallpapers(false);
+            }
+        },
+
+        async fetchJapanWallpapers(shuffle = false) {
+            if (this.wallpapersLoading) return;
+            this.wallpapersLoading = true;
+
+            if (shuffle) {
+                this.wallpaperPage = (this.wallpaperPage % 8) + 1;
+            }
+
+            try {
+                const url = `${this.routes.japanWallpapers}?page=${this.wallpaperPage}`;
+                const res = await fetch(url, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    this.japanPhotos = data.photos || [];
+                    // Auto-apply a fresh random photo when user clicks Generate
+                    if (shuffle && this.japanPhotos.length) {
+                        const randomItem = this.japanPhotos[Math.floor(Math.random() * this.japanPhotos.length)];
+                        this.selectJapanPhoto(randomItem);
+                    }
+                }
+            } catch (_) {
+                // Keep existing list on network hiccup
+            } finally {
+                this.wallpapersLoading = false;
             }
         },
     };

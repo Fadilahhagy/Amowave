@@ -41,7 +41,7 @@
         @auth
             {{-- Form Add / Update --}}
             <form @submit.prevent="savePlaylist()" class="space-y-2 mb-3.5">
-<input type="text"
+                <input type="text"
                        required
                        :disabled="playlistSaving"
                        x-model="playlistTitle"
@@ -129,7 +129,10 @@
 
     {{-- TACTILE PILL MINI-PLAYER --}}
     <div aria-label="Soundscape Player"
-         class="inline-flex items-center gap-2 p-1.5 rounded-full bg-slate-900/[0.04] backdrop-blur-md border border-slate-900/[0.05] select-none max-w-full">
+         :class="hudDark
+             ? 'bg-slate-950/50 backdrop-blur-md border-white/15'
+             : 'bg-white/75 backdrop-blur-md border-slate-900/[0.06]'"
+         class="inline-flex items-center gap-2 p-1.5 rounded-full border select-none max-w-full transition-colors duration-300">
 
         {{-- Thumbnail --}}
         <div class="relative w-9 h-9 rounded-full overflow-hidden bg-white shadow-[0_1px_3px_rgba(15,23,42,0.08)] shrink-0 flex items-center justify-center ring-1 ring-slate-900/[0.06]">
@@ -139,7 +142,6 @@
                          :alt="activePlaylist.title"
                          :style="isSoundscapePlaying ? 'animation: spin 12s linear infinite;' : 'animation: spin 12s linear infinite; animation-play-state: paused;'"
                          class="w-full h-full object-cover rounded-full">
-                    {{-- Small vinyl center spindle --}}
                     <span class="absolute inset-0 m-auto w-2 h-2 rounded-full bg-white/90 ring-1 ring-slate-900/15 pointer-events-none"></span>
                 </div>
             </template>
@@ -152,31 +154,34 @@
         <button type="button"
                 @click="activeDrawer = (activeDrawer === 'music' ? null : 'music')"
                 class="text-left px-1.5 min-w-0 max-w-[140px] cursor-pointer group">
-            <p class="text-xs font-medium tracking-tight text-slate-950 truncate group-hover:text-slate-700 transition-colors"
+            <p :class="hudDark ? 'text-white group-hover:text-white/80' : 'text-slate-950 group-hover:text-slate-700'"
+               class="text-xs font-medium tracking-tight truncate transition-colors"
                x-text="activePlaylist ? activePlaylist.title : 'Soundscape'">
             </p>
             <div class="flex items-center gap-1.5 mt-0.5">
-                {{-- 3 Equalizer Bars while Playing --}}
                 <span x-show="isSoundscapePlaying && !playlistError" x-cloak class="inline-flex items-end gap-[2px] h-2.5 shrink-0">
-                    <span class="w-[2px] bg-sky-500 rounded-full animate-eq-1"></span>
-                    <span class="w-[2px] bg-sky-500 rounded-full animate-eq-2"></span>
-                    <span class="w-[2px] bg-sky-500 rounded-full animate-eq-3"></span>
+                    <span :class="hudDark ? 'bg-sky-300' : 'bg-sky-500'" class="w-[2px] rounded-full animate-eq-1"></span>
+                    <span :class="hudDark ? 'bg-sky-300' : 'bg-sky-500'" class="w-[2px] rounded-full animate-eq-2"></span>
+                    <span :class="hudDark ? 'bg-sky-300' : 'bg-sky-500'" class="w-[2px] rounded-full animate-eq-3"></span>
                 </span>
-                <p class="text-[10px] text-slate-500 truncate"
+                <p :class="hudDark ? 'text-white/75' : 'text-slate-500'"
+                   class="text-[10px] truncate transition-colors"
                    x-text="playlistError ? 'Unavailable' : (activePlaylist ? (isSoundscapePlaying ? 'Playing' : 'Paused') : 'Add stream')">
                 </p>
             </div>
         </button>
 
         {{-- Media Controls (Prev, Next, Manage/+) --}}
-        <div class="flex items-center gap-0.5 text-slate-500">
+        <div :class="hudDark ? 'text-white/80' : 'text-slate-500'" class="flex items-center gap-0.5 transition-colors">
             <button type="button" @click="prevPlaylist()" title="Previous"
-                    class="w-7 h-7 rounded-full hover:bg-white/70 hover:text-slate-900 flex items-center justify-center transition-all duration-300 cursor-pointer">
+                    :class="hudDark ? 'hover:bg-white/15 hover:text-white' : 'hover:bg-white/70 hover:text-slate-900'"
+                    class="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-300 cursor-pointer">
                 <x-lucide-skip-back class="w-3.5 h-3.5 pointer-events-none" />
             </button>
 
             <button type="button" @click="nextPlaylist()" title="Next"
-                    class="w-7 h-7 rounded-full hover:bg-white/70 hover:text-slate-900 flex items-center justify-center transition-all duration-300 cursor-pointer">
+                    :class="hudDark ? 'hover:bg-white/15 hover:text-white' : 'hover:bg-white/70 hover:text-slate-900'"
+                    class="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-300 cursor-pointer">
                 <x-lucide-skip-forward class="w-3.5 h-3.5 pointer-events-none" />
             </button>
 
@@ -185,13 +190,13 @@
                     title="Manage Soundscapes"
                     :class="activeDrawer === 'music'
                         ? 'bg-white text-slate-950 shadow-[0_1px_3px_rgba(15,23,42,0.08)]'
-                        : 'text-slate-500 hover:bg-white/70 hover:text-slate-900'"
+                        : (hudDark ? 'text-white/80 hover:bg-white/15 hover:text-white' : 'text-slate-500 hover:bg-white/70 hover:text-slate-900')"
                     class="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-300 cursor-pointer">
                 <x-lucide-plus class="w-3.5 h-3.5 pointer-events-none transition-transform duration-200" ::class="activeDrawer === 'music' ? 'rotate-45' : ''" />
             </button>
         </div>
 
-        {{-- Main Play / Pause Button (Elevated White Pill + Solid Black Icon) --}}
+        {{-- Main Play / Pause Button --}}
         <button type="button"
                 @click="activePlaylist ? togglePlaySoundscape() : (activeDrawer = 'music')"
                 :title="isSoundscapePlaying ? 'Pause' : 'Play'"
