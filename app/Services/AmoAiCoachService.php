@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AiCoachMessage;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class AmoAiCoachService
@@ -15,9 +16,13 @@ class AmoAiCoachService
 
     public function __construct()
     {
-        $this->apiKey  = (string) config('services.gemini.api_key');
-        $this->model = (string) config('services.gemini.model', 'gemini-3.5-flash-lite');
-        $this->baseUrl = rtrim((string) config('services.gemini.base_url', 'https://generativelanguage.googleapis.com/v1beta/models'), '/');
+        $this->apiKey = (string) config('services.gemini.api_key');
+        $this->model = (string) config('services.gemini.model');
+        $this->baseUrl = rtrim((string) config('services.gemini.base_url'), '/');
+
+        if ($this->apiKey === '' || $this->model === '' || $this->baseUrl === '') {
+            throw new \RuntimeException('Missing Gemini API configuration (api_key, model, or base_url) in config/services.php.');
+        }
     }
 
     /**
@@ -193,7 +198,13 @@ class AmoAiCoachService
             ->post($endpoint, $payload);
 
         if ($response->failed()) {
-            throw new RuntimeException('Failed to connect Gemini API: ' . $response->body());
+            Log::error('Gemini API request failed', [
+                'status' => $response->status(),
+                'model'  => $this->model,
+                'body'   => $response->body(),
+            ]);
+
+            throw new RuntimeException('Unable to reach Amo AI Coach right now. Please try again shortly.');
         }
 
         $text = data_get($response->json(), 'candidates.0.content.parts.0.text');

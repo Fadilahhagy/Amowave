@@ -20,7 +20,7 @@ class PomodoroService
         $this->validateSessionType($sessionType);
 
         return DB::transaction(function () use ($user, $sessionType, $focusTaskId, $youtubePlaylistId, $methodType) {
-            // Batalkan sesi lain yang masih berstatus running agar tidak tumpang tindih
+            // Cancel any existing running sessions to prevent overlapping timers
             $user->pomodoroSessions()
                 ->where('status', PomodoroSession::STATUS_RUNNING)
                 ->update([
