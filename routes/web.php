@@ -1,22 +1,21 @@
 <?php
 
 use App\Http\Controllers\AiCoachController;
+use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\FocusTaskController;
 use App\Http\Controllers\PomodoroController;
 use App\Http\Controllers\PomodoroPageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\YoutubePlaylistController;
-use App\Http\Controllers\Auth\GoogleAuthController;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-// Halaman utama langsung membuka halaman Pomodoro (bisa diakses guest maupun user login)
+// Main entry points open the Pomodoro workspace directly (accessible to both guests and authenticated users)
 Route::get('/', [PomodoroPageController::class, 'index'])->name('pomodoro.index');
 Route::get('/pomodoro', [PomodoroPageController::class, 'index'])->name('pomodoro.page');
 Route::get('/dashboard', [PomodoroPageController::class, 'index'])->name('dashboard');
 Route::get('/workspace', [PomodoroPageController::class, 'index'])->name('workspace.index');
 
-// Route aksi yang menyimpan ke database tetap dilindungi auth
+// Persistence and user-specific actions require authentication
 Route::middleware(['auth'])->group(function () {
     Route::prefix('pomodoro')->name('pomodoro.')->group(function () {
         Route::post('/start', [PomodoroController::class, 'start'])->name('start');
@@ -37,8 +36,11 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/playlists/{playlist}/favorite', [YoutubePlaylistController::class, 'toggleFavorite'])->name('playlists.favorite');
     Route::delete('/playlists/{playlist}', [YoutubePlaylistController::class, 'destroy'])->name('playlists.destroy');
 
-    Route::post('/coach/chat', [AiCoachController::class, 'chat'])->name('coach.chat');
-    Route::post('/coach/breakdown', [AiCoachController::class, 'breakdown'])->name('coach.breakdown');
+    // Rate-limit AI Coach endpoints to max 10 requests per minute per user
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::post('/coach/chat', [AiCoachController::class, 'chat'])->name('coach.chat');
+        Route::post('/coach/breakdown', [AiCoachController::class, 'breakdown'])->name('coach.breakdown');
+    });
     Route::delete('/coach/messages', [AiCoachController::class, 'clear'])->name('coach.clear');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
