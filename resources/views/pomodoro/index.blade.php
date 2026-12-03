@@ -1,6 +1,6 @@
 @extends('layouts.amowave')
 
-@section('title', 'Amowave — Focus Workspace')
+@section('title', 'Amowave | Focus Workspace')
 
 @php
     $focusDuration = (int) ($user?->focus_duration ?? 25);
@@ -48,6 +48,7 @@
             coachBreakdown: '{{ route('coach.breakdown') }}',
             coachClear: '{{ route('coach.clear') }}',
             clearTodaySessions: '{{ route('pomodoro.sessions.clear-today') }}',
+            japanWallpapers: '{{ route('wallpapers.japan') }}',
         }
     })"
     x-init="init(); @if($errors->has('youtube_url')) activeDrawer = 'music'; @endif"
@@ -58,16 +59,37 @@
     }"
     class="min-h-screen flex flex-col justify-between relative overflow-hidden selection:bg-sky-500/15 selection:text-sky-900 transition-colors duration-700">
 
-    {{-- AMBIENT RADIAL AURA (Subtle Atmospheric Depth) --}}
+    {{-- AMBIENT RADIAL AURA + OPTIONAL JAPAN PHOTO BACKGROUND --}}
     <div aria-hidden="true" class="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div :class="{
+        {{-- Photo Wallpaper Layer --}}
+        <div x-show="bgPhoto"
+             x-transition:enter="transition ease-out duration-700"
+             x-transition:enter-start="opacity-0 scale-105"
+             x-transition:enter-end="opacity-100 scale-100"
+             x-transition:leave="transition ease-in duration-500"
+             x-transition:leave-start="opacity-100"
+             x-transition:leave-end="opacity-0"
+             x-cloak
+             class="absolute inset-0">
+            <img :src="bgPhoto?.url"
+                 :alt="bgPhoto?.title || 'Japan Background'"
+                 class="w-full h-full object-cover object-center transition-all duration-700">
+
+            {{-- Subtle Dark Tint only when White text is selected --}}
+            <div :class="whiteText ? 'bg-slate-950/38' : 'bg-transparent'"
+                 class="absolute inset-0 transition-colors duration-500"></div>
+        </div>
+
+        {{-- Original Radial Aura (Shown when using Pure / Mist / Wave themes) --}}
+        <div x-show="!bgPhoto"
+             :class="{
                 'opacity-30 scale-100': theme === 'pure',
                 'opacity-45 scale-105': theme === 'mist',
                 'opacity-80 scale-110': theme === 'wave'
              }"
              class="absolute -top-[28%] left-1/2 -translate-x-1/2 w-[900px] h-[560px] rounded-full bg-gradient-to-b from-sky-200/45 via-cyan-100/25 to-transparent blur-3xl transition-all duration-1000">
         </div>
-        <div x-show="isRunning"
+        <div x-show="isRunning && !bgPhoto"
              x-transition:enter="transition ease-out duration-1000"
              x-transition:enter-start="opacity-0 scale-90"
              x-transition:enter-end="opacity-100 scale-100"
@@ -82,52 +104,181 @@
     <header class="w-full max-w-7xl mx-auto px-6 sm:px-10 pt-7 flex items-center justify-between gap-4 z-20">
         {{-- Brand Wordmark --}}
         <a href="{{ url('/') }}" class="group inline-flex items-center gap-3 focus:outline-none">
-            <div class="w-12 h-12 rounded-full backdrop-blur-md border border-slate-900/[0.08] flex items-center justify-center transition-transform duration-300 group-hover:scale-105">
+            <div :class="hudDark ? 'bg-slate-900/50 border-white/15' : 'bg-white/80 border-slate-900/[0.08]'"
+                 class="w-12 h-12 rounded-full backdrop-blur-md border flex items-center justify-center transition-all duration-300 group-hover:scale-105">
                 <x-amo-mascot mood="calm" size="sm" class="w-8 h-8" />
             </div>
             <div class="flex flex-col leading-tight">
-                <span class="font-semibold text-base tracking-[-0.02em] text-slate-900">Amowave</span>
-                <span class="hidden md:inline-block text-xs tracking-[0.14em] text-slate-400">
-                    Focus Studio
-                </span>
+                <span :class="hudDark ? 'text-white drop-shadow-xs' : 'text-slate-900'"
+                      class="font-semibold text-base tracking-[-0.02em] transition-colors">Amowave</span>
+                <span :class="hudDark ? 'text-white/75' : 'text-slate-400'"
+                      class="hidden md:inline-block text-xs tracking-[0.14em] transition-colors">Focus Studio</span>
             </div>
         </a>
 
         {{-- Right Utility Cluster --}}
         <div class="flex items-center gap-2 sm:gap-3">
-            {{-- Minimalist Theme Dots --}}
-            <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/70 backdrop-blur-md border border-slate-900/[0.06]">
-                <span class="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-400 mr-1">Surface</span>
-                <button type="button" @click="theme = 'pure'" title="Pure Canvas"
-                        :class="theme === 'pure' ? 'ring-1 ring-offset-2 ring-slate-900 scale-110' : 'opacity-60 hover:opacity-100'"
-                        class="w-3.5 h-3.5 rounded-full bg-white border border-slate-300 transition-all duration-200 cursor-pointer"></button>
-                <button type="button" @click="theme = 'mist'" title="Mineral Mist"
-                        :class="theme === 'mist' ? 'ring-1 ring-offset-2 ring-slate-900 scale-110' : 'opacity-60 hover:opacity-100'"
-                        class="w-3.5 h-3.5 rounded-full bg-slate-200 border border-slate-300 transition-all duration-200 cursor-pointer"></button>
-                <button type="button" @click="theme = 'wave'" title="Tidal Sky"
-                        :class="theme === 'wave' ? 'ring-1 ring-offset-2 ring-sky-600 scale-110' : 'opacity-60 hover:opacity-100'"
-                        class="w-3.5 h-3.5 rounded-full bg-sky-300 border border-sky-400 transition-all duration-200 cursor-pointer"></button>
+            {{-- Surface & Japan Wallpaper Picker --}}
+            <div class="relative" @click.outside="wallpaperPickerOpen = false">
+                <div :class="hudDark ? 'bg-slate-950/55 border-white/15' : 'bg-white/80 border-slate-900/[0.08]'"
+                     class="flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md border transition-colors duration-300">
+                    <span :class="hudDark ? 'text-white/60' : 'text-slate-400'"
+                          class="hidden md:inline text-[11px] font-mono uppercase tracking-[0.14em] mr-0.5 transition-colors">Surface</span>
+
+                    {{-- 3 Original Amowave Themes --}}
+                    <button type="button" @click="selectOriginalTheme('pure')" title="Pure Canvas"
+                            :class="!bgPhoto && theme === 'pure' ? 'ring-1 ring-offset-2 ring-slate-900 scale-110' : 'opacity-65 hover:opacity-100'"
+                            class="w-3.5 h-3.5 rounded-full bg-white border border-slate-300 transition-all duration-200 cursor-pointer"></button>
+                    <button type="button" @click="selectOriginalTheme('mist')" title="Mineral Mist"
+                            :class="!bgPhoto && theme === 'mist' ? 'ring-1 ring-offset-2 ring-slate-900 scale-110' : 'opacity-65 hover:opacity-100'"
+                            class="w-3.5 h-3.5 rounded-full bg-slate-200 border border-slate-300 transition-all duration-200 cursor-pointer"></button>
+                    <button type="button" @click="selectOriginalTheme('wave')" title="Tidal Sky"
+                            :class="!bgPhoto && theme === 'wave' ? 'ring-1 ring-offset-2 ring-sky-600 scale-110' : 'opacity-65 hover:opacity-100'"
+                            class="w-3.5 h-3.5 rounded-full bg-sky-300 border border-sky-400 transition-all duration-200 cursor-pointer"></button>
+
+                    <span :class="hudDark ? 'bg-white/15' : 'bg-slate-900/[0.08]'" class="h-3.5 w-px mx-0.5"></span>
+
+                    {{-- Trigger Popover Japan Wallpapers --}}
+                    <button type="button"
+                            @click="toggleWallpaperPicker()"
+                            title="Japan Scenery Wallpapers"
+                            :class="bgPhoto || wallpaperPickerOpen
+                                ? 'bg-sky-500 text-white shadow-2xs'
+                                : (hudDark ? 'text-white/80 hover:text-white hover:bg-white/10' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-900/[0.05]')"
+                            class="w-6 h-6 rounded-full inline-flex items-center justify-center transition-colors duration-200 cursor-pointer shrink-0">
+                        <x-lucide-image class="w-3.5 h-3.5 pointer-events-none" />
+                    </button>
+                </div>
+
+                {{-- Popover Gallery: Free Unsplash Japan Photos --}}
+                <div x-show="wallpaperPickerOpen"
+                     x-transition:enter="transition ease-out duration-200"
+                     x-transition:enter-start="opacity-0 translate-y-2 scale-[0.98]"
+                     x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                     x-transition:leave="transition ease-in duration-150"
+                     x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                     x-transition:leave-end="opacity-0 translate-y-1 scale-[0.98]"
+                     x-cloak
+                     class="absolute right-0 mt-2.5 w-[320px] sm:w-[350px] bg-white/95 backdrop-blur-2xl rounded-3xl border border-slate-900/[0.08] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.18)] p-4 z-50 text-left">
+
+                    <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-900/[0.06]">
+                        <div>
+                            <p class="text-[10px] font-mono uppercase tracking-[0.16em] text-sky-600">Unsplash Free</p>
+                            <h3 class="text-sm font-semibold tracking-tight text-slate-950">Japan Scenery</h3>
+                        </div>
+
+                        <div class="flex items-center gap-1.5">
+                            {{-- Generate / Shuffle New Batch of Japan Photos --}}
+                            <button type="button"
+                                    @click="fetchJapanWallpapers(true)"
+                                    :disabled="wallpapersLoading"
+                                    title="Generate new Japan photos"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-950 hover:bg-sky-600 disabled:opacity-40 text-white text-[11px] font-medium transition-colors duration-200 cursor-pointer">
+                                <x-lucide-sparkles class="w-3 h-3 pointer-events-none" ::class="wallpapersLoading ? 'animate-spin' : ''" />
+                                <span x-text="wallpapersLoading ? 'Loading...' : 'Generate'"></span>
+                            </button>
+
+                            {{-- Reset back to Original Theme --}}
+                            <button type="button"
+                                    x-show="bgPhoto"
+                                    @click="selectOriginalTheme(theme)"
+                                    title="Back to original theme"
+                                    class="px-2.5 py-1 rounded-full bg-slate-900/[0.05] hover:bg-rose-50 text-slate-600 hover:text-rose-600 text-[11px] font-medium transition-colors duration-200 cursor-pointer">
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- HUD Theme Toggle (Light / Dark) --}}
+                    <div x-show="bgPhoto" class="flex items-center justify-between mb-3 px-3 py-1.5 rounded-2xl bg-slate-900/[0.03] border border-slate-900/[0.04] text-[11px]">
+                        <span class="inline-flex items-center gap-1.5 text-slate-500 font-medium">
+                            <x-lucide-sun-moon class="w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+                            <span>HUD Theme</span>
+                        </span>
+                        <div class="inline-flex rounded-full bg-slate-900/[0.06] p-0.5">
+                            <button type="button"
+                                    @click="setHudDark(false)"
+                                    :class="!hudDark ? 'bg-white text-slate-950 shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
+                                    class="px-2.5 py-0.5 rounded-full font-medium transition-colors cursor-pointer">
+                                Light
+                            </button>
+                            <button type="button"
+                                    @click="setHudDark(true)"
+                                    :class="hudDark ? 'bg-slate-950 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
+                                    class="px-2.5 py-0.5 rounded-full font-medium transition-colors cursor-pointer">
+                                Dark
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- Photo Thumbnail Grid --}}
+                    <div class="grid grid-cols-3 gap-2 max-h-[210px] overflow-y-auto pr-0.5">
+                        <template x-for="photo in japanPhotos" :key="photo.id">
+                            <button type="button"
+                                    @click="selectJapanPhoto(photo)"
+                                    :title="photo.title + ' — ' + photo.author"
+                                    :class="bgPhoto?.id === photo.id
+                                        ? 'ring-2 ring-sky-500 ring-offset-1 scale-[0.98]'
+                                        : 'hover:opacity-90'"
+                                    class="group relative aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 border border-slate-900/[0.06] transition-all duration-200 cursor-pointer">
+                                <img :src="photo.thumb"
+                                     :alt="photo.title"
+                                     loading="lazy"
+                                     class="w-full h-full object-cover">
+                                <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/70 via-slate-950/20 to-transparent p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <p class="text-[9px] text-white truncate leading-tight" x-text="photo.title"></p>
+                                </div>
+                            </button>
+                        </template>
+                    </div>
+
+                    {{-- Unsplash Attribution Footer --}}
+                    <div class="mt-3 pt-2 border-t border-slate-900/[0.05] flex items-center justify-between text-[10px] text-slate-400">
+                        <span x-show="bgPhoto" class="truncate max-w-[190px]">
+                            Photo by <span class="text-slate-600 font-medium" x-text="bgPhoto?.author"></span>
+                        </span>
+                        <span x-show="!bgPhoto">Select a scene or click Generate</span>
+                        <a :href="bgPhoto?.link || 'https://unsplash.com/s/photos/japan?license=free'"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="text-sky-600 hover:underline shrink-0">
+                            Unsplash ↗
+                        </a>
+                    </div>
+                </div>
             </div>
 
             @auth
                 <button type="button" @click="settingsOpen = true"
-                        class="px-4 py-2 text-xs font-medium tracking-tight rounded-full bg-white/80 hover:bg-white backdrop-blur-md border border-slate-900/[0.08] text-slate-700 hover:text-slate-950 transition-all duration-200 cursor-pointer">
+                        :class="hudDark
+                            ? 'bg-slate-950/55 hover:bg-slate-900/75 border-white/15 text-white'
+                            : 'bg-white/80 hover:bg-white border-slate-900/[0.08] text-slate-700 hover:text-slate-950'"
+                        class="px-4 py-2 text-xs font-medium tracking-tight rounded-full backdrop-blur-md border transition-all duration-200 cursor-pointer">
                     Preferences
                 </button>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit"
-                            class="px-3.5 py-2 text-xs font-medium tracking-tight rounded-full text-slate-500 hover:text-slate-900 hover:bg-slate-900/[0.04] transition-colors cursor-pointer">
+                            :class="hudDark
+                                ? 'text-white/85 hover:text-white hover:bg-white/15 drop-shadow-xs'
+                                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-900/[0.04]'"
+                            class="px-3.5 py-2 text-xs font-medium tracking-tight rounded-full transition-colors cursor-pointer">
                         Sign Out
                     </button>
                 </form>
             @else
                 <a href="{{ route('login') }}"
-                   class="px-4 py-2 text-xs font-medium tracking-tight rounded-full text-slate-600 hover:text-slate-950 transition-colors">
+                   :class="hudDark
+                       ? 'text-white/85 hover:text-white hover:bg-white/15 drop-shadow-xs'
+                       : 'text-slate-600 hover:text-slate-950'"
+                   class="px-4 py-2 text-xs font-medium tracking-tight rounded-full transition-colors">
                     Sign In
                 </a>
                 <a href="{{ route('register') }}"
-                   class="px-5 py-2 text-xs font-medium tracking-tight rounded-full bg-slate-900 hover:bg-slate-800 text-white transition-all duration-200">
+                   :class="hudDark
+                       ? 'bg-white hover:bg-slate-100 text-slate-950'
+                       : 'bg-slate-900 hover:bg-slate-800 text-white'"
+                   class="px-5 py-2 text-xs font-medium tracking-tight rounded-full transition-all duration-200">
                     Get Started
                 </a>
             @endauth
@@ -140,41 +291,32 @@
         {{-- Tactile Segmented Mode Switcher with Smooth Sliding Pill --}}
         <nav role="tablist"
              aria-label="Session Mode"
-             class="relative grid grid-cols-3 p-1 mb-10 rounded-full bg-slate-900/[0.04] backdrop-blur-md border border-slate-900/[0.05] w-[360px] max-w-full select-none">
+             :class="hudDark
+                 ? 'bg-slate-950/45 backdrop-blur-md border-white/15'
+                 : 'bg-white/75 backdrop-blur-md border-slate-900/[0.06]'"
+             class="relative grid grid-cols-3 p-1 mb-10 rounded-full border w-[360px] max-w-full select-none transition-colors duration-300">
 
-            {{-- Sliding White Pill Background --}}
             <span aria-hidden="true"
                   :class="{
                       'translate-x-0': sessionType === 'focus',
                       'translate-x-full': sessionType === 'short_break',
                       'translate-x-[200%]': sessionType === 'long_break'
                   }"
-                  class="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-white shadow-[0_1px_3px_rgba(15,23,42,0.08)] transition-transform duration-300 ease-in-out">
+                  class="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-white shadow-[0_1px_3px_rgba(15,23,42,0.12)] transition-transform duration-300 ease-in-out">
             </span>
 
-            <button type="button"
-                    role="tab"
-                    :aria-selected="sessionType === 'focus'"
-                    @click="switchMode('focus')"
-                    :class="sessionType === 'focus' ? 'text-slate-950' : 'text-slate-500 hover:text-slate-900'"
+            <button type="button" role="tab" :aria-selected="sessionType === 'focus'" @click="switchMode('focus')"
+                    :class="sessionType === 'focus' ? 'text-slate-950' : (hudDark ? 'text-white/80 hover:text-white' : 'text-slate-600 hover:text-slate-950')"
                     class="relative z-10 py-2 rounded-full text-sm font-medium tracking-tight transition-colors duration-300 ease-in-out cursor-pointer">
                 Focus
             </button>
-
-            <button type="button"
-                    role="tab"
-                    :aria-selected="sessionType === 'short_break'"
-                    @click="switchMode('short_break')"
-                    :class="sessionType === 'short_break' ? 'text-slate-950' : 'text-slate-500 hover:text-slate-900'"
+            <button type="button" role="tab" :aria-selected="sessionType === 'short_break'" @click="switchMode('short_break')"
+                    :class="sessionType === 'short_break' ? 'text-slate-950' : (hudDark ? 'text-white/80 hover:text-white' : 'text-slate-600 hover:text-slate-950')"
                     class="relative z-10 py-2 rounded-full text-sm font-medium tracking-tight transition-colors duration-300 ease-in-out cursor-pointer">
                 Short Break
             </button>
-
-            <button type="button"
-                    role="tab"
-                    :aria-selected="sessionType === 'long_break'"
-                    @click="switchMode('long_break')"
-                    :class="sessionType === 'long_break' ? 'text-slate-950' : 'text-slate-500 hover:text-slate-900'"
+            <button type="button" role="tab" :aria-selected="sessionType === 'long_break'" @click="switchMode('long_break')"
+                    :class="sessionType === 'long_break' ? 'text-slate-950' : (hudDark ? 'text-white/80 hover:text-white' : 'text-slate-600 hover:text-slate-950')"
                     class="relative z-10 py-2 rounded-full text-sm font-medium tracking-tight transition-colors duration-300 ease-in-out cursor-pointer">
                 Long Break
             </button>
@@ -182,26 +324,32 @@
 
         {{-- Live Status Micro-Label --}}
         <div class="inline-flex items-center gap-2 mb-3">
-            <span :class="isRunning ? 'bg-sky-500 animate-pulse' : 'bg-slate-300'"
+            <span :class="isRunning ? 'bg-sky-400 animate-pulse' : (hudDark ? 'bg-white/70' : 'bg-slate-400')"
                   class="w-1.5 h-1.5 rounded-full transition-colors"></span>
-            <p class="text-sm tracking-[0.18em] text-slate-500" x-text="statusCaption"></p>
+            <p :class="hudDark ? 'text-white/85 drop-shadow-xs' : 'text-slate-600'"
+               class="text-sm tracking-[0.18em] transition-colors"
+               x-text="statusCaption"></p>
         </div>
 
         {{-- Monumental Swiss Clock with Smooth Mode-Switch Transition --}}
-        <div class="font-semibold tracking-[-0.05em] text-slate-900 select-none leading-[0.92] my-3 transition-all duration-300 ease-in-out"
+        <div class="font-semibold tracking-[-0.05em] select-none leading-[0.92] my-3 transition-all duration-300 ease-in-out"
              :class="[
                  isRunning ? 'scale-[1.01]' : 'scale-100',
-                 timerSwitching ? 'opacity-0 translate-y-2 scale-[0.98]' : 'opacity-100 translate-y-0'
+                 timerSwitching ? 'opacity-0 translate-y-2 scale-[0.98]' : 'opacity-100 translate-y-0',
+                 hudDark ? 'text-white drop-shadow-[0_4px_24px_rgba(15,23,42,0.4)]' : 'text-slate-900'
              ]"
              style="font-size: clamp(6.25rem, 17.5vw, 13rem); font-variant-numeric: tabular-nums;"
              x-text="formattedTime">
         </div>
 
         {{-- Subtle Session Counter Metadata + Inline Clear Button --}}
-        <div class="relative z-30 mt-2 mb-9 flex items-center justify-center gap-2 text-sm text-slate-400 font-normal tracking-tight">
+        <div :class="hudDark ? 'text-white/80 drop-shadow-xs' : 'text-slate-500'"
+             class="relative z-30 mt-2 mb-9 flex items-center justify-center gap-2 text-sm font-normal tracking-tight transition-colors">
             <div>
                 <span>Completed today: </span>
-                <span class="font-mono font-medium text-slate-700" x-text="completedFocusToday"></span>
+                <span :class="hudDark ? 'text-white' : 'text-slate-800'"
+                      class="font-mono font-medium transition-colors"
+                      x-text="completedFocusToday"></span>
                 <span x-text="completedFocusToday === 1 ? ' session' : ' sessions'"></span>
             </div>
 
@@ -212,7 +360,9 @@
                     :title="confirmClearSessions ? 'Click again to reset' : 'Reset today\'s sessions'"
                     :class="confirmClearSessions
                         ? 'px-2.5 h-7 bg-rose-500 text-white shadow-xs'
-                        : 'w-7 h-7 bg-slate-900/[0.05] text-slate-500 hover:text-rose-600 hover:bg-rose-50'"
+                        : (hudDark
+                            ? 'w-7 h-7 bg-white/15 text-white/85 hover:text-white hover:bg-rose-500/80'
+                            : 'w-7 h-7 bg-slate-900/[0.06] text-slate-600 hover:text-rose-600 hover:bg-rose-50')"
                     class="relative z-30 rounded-full inline-flex items-center justify-center gap-1 text-[11px] font-medium transition-all duration-200 cursor-pointer select-none shrink-0">
                 <x-lucide-rotate-ccw class="w-3.5 h-3.5 shrink-0 pointer-events-none" />
                 <span x-show="confirmClearSessions" x-transition.opacity.duration.150ms class="pointer-events-none">Reset?</span>
@@ -221,12 +371,15 @@
 
         {{-- Primary Timer Action Controls --}}
         <div class="flex items-center justify-center gap-3">
-            {{-- Start Button (Idle state) --}}
+            {{-- Start Button --}}
             <button type="button"
                     x-show="!isRunning && !isPaused"
                     @click="startTimer()"
-                    class="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full bg-slate-950 hover:bg-slate-800 active:scale-[0.98] text-white text-sm font-medium tracking-tight shadow-[0_10px_28px_-8px_rgba(15,23,42,0.3)] transition-all duration-200 cursor-pointer">
-                <x-lucide-play class="w-4 h-4 stroke-none fill-white" />
+                    :class="hudDark
+                        ? 'bg-white hover:bg-slate-100 text-slate-950 shadow-[0_10px_28px_-8px_rgba(0,0,0,0.45)]'
+                        : 'bg-slate-950 hover:bg-slate-800 text-white shadow-[0_10px_28px_-8px_rgba(15,23,42,0.3)]'"
+                    class="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full active:scale-[0.98] text-sm font-medium tracking-tight transition-all duration-200 cursor-pointer">
+                <x-lucide-play class="w-4 h-4 stroke-none" ::class="hudDark ? 'fill-slate-950' : 'fill-white'" />
                 <span x-text="sessionType === 'focus' ? 'Start Focus' : 'Start Break'"></span>
             </button>
 
@@ -234,14 +387,20 @@
             <div x-show="isRunning" x-cloak class="flex items-center gap-2.5">
                 <button type="button"
                         @click="pauseTimer()"
-                        class="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-slate-950 hover:bg-slate-800 active:scale-[0.98] text-white text-xs font-medium tracking-tight shadow-[0_8px_24px_-6px_rgba(15,23,42,0.28)] transition-all duration-200 cursor-pointer">
-                    <x-lucide-pause class="w-3.5 h-3.5 stroke-none fill-white" />
+                        :class="hudDark
+                            ? 'bg-white hover:bg-slate-100 text-slate-950 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.4)]'
+                            : 'bg-slate-950 hover:bg-slate-800 text-white shadow-[0_8px_24px_-6px_rgba(15,23,42,0.28)]'"
+                        class="inline-flex items-center gap-2 px-7 py-3 rounded-full active:scale-[0.98] text-xs font-medium tracking-tight transition-all duration-200 cursor-pointer">
+                    <x-lucide-pause class="w-3.5 h-3.5 stroke-none" ::class="hudDark ? 'fill-slate-950' : 'fill-white'" />
                     <span>Pause</span>
                 </button>
 
                 <button type="button"
                         @click="cancelTimer()"
-                        class="inline-flex items-center gap-1.5 px-5 py-3 rounded-full bg-white/85 hover:bg-white border border-slate-900/[0.08] text-slate-600 hover:text-slate-950 text-xs font-medium tracking-tight transition-all duration-200 cursor-pointer">
+                        :class="hudDark
+                            ? 'bg-slate-950/55 hover:bg-slate-900/80 border-white/15 text-white'
+                            : 'bg-white/85 hover:bg-white border-slate-900/[0.08] text-slate-600 hover:text-slate-950'"
+                        class="inline-flex items-center gap-1.5 px-5 py-3 rounded-full backdrop-blur-md border text-xs font-medium tracking-tight transition-all duration-200 cursor-pointer">
                     <x-lucide-rotate-ccw class="w-3.5 h-3.5" />
                     <span>Reset</span>
                 </button>
@@ -251,14 +410,20 @@
             <div x-show="!isRunning && isPaused" x-cloak class="flex items-center gap-2.5">
                 <button type="button"
                         @click="resumeTimer()"
-                        class="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-slate-950 hover:bg-sky-600 active:scale-[0.98] text-white text-xs font-medium tracking-tight shadow-[0_8px_24px_-6px_rgba(15,23,42,0.28)] transition-all duration-200 cursor-pointer">
-                    <x-lucide-play class="w-3.5 h-3.5 stroke-none fill-white" />
+                        :class="hudDark
+                            ? 'bg-white hover:bg-sky-50 text-slate-950 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.4)]'
+                            : 'bg-slate-950 hover:bg-sky-600 text-white shadow-[0_8px_24px_-6px_rgba(15,23,42,0.28)]'"
+                        class="inline-flex items-center gap-2 px-7 py-3 rounded-full active:scale-[0.98] text-xs font-medium tracking-tight transition-all duration-200 cursor-pointer">
+                    <x-lucide-play class="w-3.5 h-3.5 stroke-none" ::class="hudDark ? 'fill-slate-950' : 'fill-white'" />
                     <span>Resume</span>
                 </button>
 
                 <button type="button"
                         @click="cancelTimer()"
-                        class="inline-flex items-center gap-1.5 px-5 py-3 rounded-full bg-white/85 hover:bg-white border border-slate-900/[0.08] text-slate-600 hover:text-slate-950 text-xs font-medium tracking-tight transition-all duration-200 cursor-pointer">
+                        :class="hudDark
+                            ? 'bg-slate-950/55 hover:bg-slate-900/80 border-white/15 text-white'
+                            : 'bg-white/85 hover:bg-white border-slate-900/[0.08] text-slate-600 hover:text-slate-950'"
+                        class="inline-flex items-center gap-1.5 px-5 py-3 rounded-full backdrop-blur-md border text-xs font-medium tracking-tight transition-all duration-200 cursor-pointer">
                     <x-lucide-rotate-ccw class="w-3.5 h-3.5" />
                     <span>Reset</span>
                 </button>
