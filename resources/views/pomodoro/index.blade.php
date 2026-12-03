@@ -101,11 +101,11 @@
     </div>
 
     {{-- TOPBAR: EDITORIAL SWISS HEADER --}}
-    <header class="w-full max-w-7xl mx-auto px-6 sm:px-10 pt-7 flex items-center justify-between gap-4 z-20">
+    <header class="w-full max-w-7xl mx-auto px-4 sm:px-10 pt-5 sm:pt-7 flex items-center justify-between gap-2 sm:gap-4 z-20">
         {{-- Brand Wordmark --}}
         <a href="{{ url('/') }}" class="group inline-flex items-center gap-3 focus:outline-none">
             <div :class="hudDark ? 'bg-slate-900/50 border-white/15' : 'bg-white/80 border-slate-900/[0.08]'"
-                 class="w-12 h-12 rounded-full backdrop-blur-md border flex items-center justify-center transition-all duration-300 group-hover:scale-105">
+                 class="w-10 h-10 sm:w-12 sm:h-12 rounded-full backdrop-blur-md border flex items-center justify-center transition-all duration-300 group-hover:scale-105">
                 <x-amo-mascot mood="calm" size="sm" class="w-8 h-8" />
             </div>
             <div class="flex flex-col leading-tight">
@@ -286,7 +286,7 @@
     </header>
 
     {{-- CENTER HERO: MONUMENTAL TIMER STAGE --}}
-    <main class="flex-1 flex flex-col items-center justify-center px-6 py-6 z-10 text-center">
+    <main class="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 pt-4 pb-24 sm:py-6 z-10 text-center">
 
         {{-- Tactile Segmented Mode Switcher with Smooth Sliding Pill --}}
         <nav role="tablist"
@@ -294,7 +294,7 @@
              :class="hudDark
                  ? 'bg-slate-950/45 backdrop-blur-md border-white/15'
                  : 'bg-white/75 backdrop-blur-md border-slate-900/[0.06]'"
-             class="relative grid grid-cols-3 p-1 mb-10 rounded-full border w-[360px] max-w-full select-none transition-colors duration-300">
+             class="relative grid grid-cols-3 p-1 mb-7 sm:mb-10 rounded-full border w-full max-w-[340px] sm:max-w-[360px] select-none transition-colors duration-300">
 
             <span aria-hidden="true"
                   :class="{
@@ -327,7 +327,7 @@
             <span :class="isRunning ? 'bg-sky-400 animate-pulse' : (hudDark ? 'bg-white/70' : 'bg-slate-400')"
                   class="w-1.5 h-1.5 rounded-full transition-colors"></span>
             <p :class="hudDark ? 'text-white/85 drop-shadow-xs' : 'text-slate-600'"
-               class="text-sm tracking-[0.18em] transition-colors"
+               class="text-xs sm:text-sm tracking-[0.14em] sm:tracking-[0.18em] transition-colors"
                x-text="statusCaption"></p>
         </div>
 
@@ -338,7 +338,7 @@
                  timerSwitching ? 'opacity-0 translate-y-2 scale-[0.98]' : 'opacity-100 translate-y-0',
                  hudDark ? 'text-white drop-shadow-[0_4px_24px_rgba(15,23,42,0.4)]' : 'text-slate-900'
              ]"
-             style="font-size: clamp(6.25rem, 17.5vw, 13rem); font-variant-numeric: tabular-nums;"
+             style="font-size: clamp(4.75rem, 19vw, 13rem); font-variant-numeric: tabular-nums;"
              x-text="formattedTime">
         </div>
 
@@ -433,6 +433,64 @@
 
     @include('pomodoro.partials.soundscape-drawer')
     @include('pomodoro.partials.coach-panel')
+
+    {{-- MODAL KONFIRMASI PINDAH MODE SAAT FOCUS BERJALAN --}}
+    <div x-show="pendingSwitchMode !== null"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         x-cloak
+         @keydown.escape.window="cancelModeSwitch()"
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/35 backdrop-blur-sm">
+
+        <div @click.outside="cancelModeSwitch()"
+             x-show="pendingSwitchMode !== null"
+             x-transition:enter="transition ease-out duration-200"
+             x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+             x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+             x-transition:leave="transition ease-in duration-150"
+             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
+             class="w-full max-w-sm bg-white/95 backdrop-blur-2xl rounded-3xl border border-slate-900/[0.08] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.22)] p-6 text-center">
+
+            {{-- Maskot Amo --}}
+            <div class="mx-auto mb-4 w-14 h-14 justify-center shadow-2xs">
+                <x-amo-mascot mood="calm" size="md" class="w-11 h-11 animate-bounce" style="animation-duration: 2.5s;" />
+            </div>
+
+            <h3 class="text-base font-semibold tracking-tight text-slate-950 mb-2"
+                x-text="sessionType === 'focus'
+                    ? 'Focus session is still running'
+                    : (sessionType === 'short_break' ? 'Short break is still running' : 'Long break is still running')">
+            </h3>
+            <p class="text-xs text-slate-500 leading-relaxed mb-6">
+                Switching to
+                <span class="font-semibold text-slate-800"
+                      x-text="pendingSwitchMode === 'focus'
+                          ? 'Focus'
+                          : (pendingSwitchMode === 'short_break' ? 'Short Break' : 'Long Break')"></span>
+                now will reset your current
+                <span x-text="sessionType === 'focus' ? 'focus session' : 'break'"></span>.
+                Are you sure you want to switch?
+            </p>
+
+            <div class="flex items-center gap-2.5">
+                <button type="button"
+                        @click="cancelModeSwitch()"
+                        class="flex-1 py-2.5 px-4 rounded-full bg-slate-950 hover:bg-slate-800 text-white text-xs font-medium tracking-tight transition-colors cursor-pointer"
+                        x-text="sessionType === 'focus' ? 'Keep Focusing' : 'Keep Resting'">
+                </button>
+                <button type="button"
+                        @click="confirmModeSwitch()"
+                        class="flex-1 py-2.5 px-4 rounded-full bg-slate-900/[0.05] hover:bg-rose-50 text-slate-700 hover:text-rose-600 text-xs font-medium tracking-tight transition-colors cursor-pointer">
+                    Switch Mode
+                </button>
+            </div>
+        </div>
+    </div>
 
     @auth
         @include('pomodoro.partials.settings-modal')
