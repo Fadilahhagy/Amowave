@@ -9,6 +9,9 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\YoutubePlaylistController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/wallpapers/japan', [PomodoroController::class, 'japanWallpapers'])
+    ->name('wallpapers.japan');
+
 // Main entry points open the Pomodoro workspace directly (accessible to both guests and authenticated users)
 Route::get('/', [PomodoroPageController::class, 'index'])->name('pomodoro.index');
 Route::get('/pomodoro', [PomodoroPageController::class, 'index'])->name('pomodoro.page');
