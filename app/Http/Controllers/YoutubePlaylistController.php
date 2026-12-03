@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
+use Illuminate\Support\Facades\Gate;
 
 class YoutubePlaylistController extends Controller
 {
@@ -59,7 +60,7 @@ class YoutubePlaylistController extends Controller
 
     public function update(Request $request, YoutubePlaylist $playlist): RedirectResponse|JsonResponse
     {
-        abort_unless($request->user()->id === $playlist->user_id, 403);
+        Gate::authorize('update', $playlist);
 
         $validated = $request->validate([
             'title'       => ['required', 'string', 'max:150'],
@@ -97,7 +98,7 @@ class YoutubePlaylistController extends Controller
 
     public function toggleFavorite(Request $request, YoutubePlaylist $playlist): RedirectResponse|JsonResponse
     {
-        abort_unless($request->user()->id === $playlist->user_id, 403);
+        Gate::authorize('update', $playlist);
 
         $playlist->update(['is_favorite' => ! $playlist->is_favorite]);
 
@@ -110,7 +111,7 @@ class YoutubePlaylistController extends Controller
 
     public function destroy(Request $request, YoutubePlaylist $playlist): RedirectResponse|JsonResponse
     {
-        abort_unless($request->user()->id === $playlist->user_id, 403);
+        Gate::authorize('delete', $playlist);
 
         $playlist->delete();
 

@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
+use Illuminate\Support\Facades\Gate;
 
 class PomodoroController extends Controller
 {
@@ -53,7 +54,7 @@ class PomodoroController extends Controller
 
     public function complete(Request $request, PomodoroSession $session): JsonResponse|RedirectResponse
     {
-        $this->authorizeOwner($request, $session->user_id);
+        Gate::authorize('update', $session);
 
         $validated = $request->validate([
             'actual_seconds' => ['nullable', 'integer', 'min:0', 'max:86400'],
@@ -73,7 +74,7 @@ class PomodoroController extends Controller
 
     public function cancel(Request $request, PomodoroSession $session): JsonResponse|RedirectResponse
     {
-        $this->authorizeOwner($request, $session->user_id);
+        Gate::authorize('update', $session);
 
         $validated = $request->validate([
             'actual_seconds' => ['nullable', 'integer', 'min:0', 'max:86400'],

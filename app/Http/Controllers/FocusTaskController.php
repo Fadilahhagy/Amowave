@@ -6,6 +6,7 @@ use App\Models\FocusTask;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class FocusTaskController extends Controller
 {
@@ -48,12 +49,12 @@ class FocusTaskController extends Controller
             return response()->json(['task' => $task->load('subtasks')], 201);
         }
 
-        return back()->with('status', 'Tugas ditambahkan.');
+        return back()->with('status', 'Task added.');
     }
 
     public function update(Request $request, FocusTask $task): RedirectResponse|JsonResponse
     {
-        abort_unless($request->user()->id === $task->user_id, 403);
+        Gate::authorize('update', $task);
 
         $validated = $request->validate([
             'title'               => ['sometimes', 'required', 'string', 'max:255'],
@@ -75,12 +76,12 @@ class FocusTaskController extends Controller
             return response()->json(['task' => $task->fresh('subtasks')]);
         }
 
-        return back()->with('status', 'Tugas diperbarui.');
+        return back()->with('status', 'Task updated.');
     }
 
     public function destroy(Request $request, FocusTask $task): RedirectResponse|JsonResponse
     {
-        abort_unless($request->user()->id === $task->user_id, 403);
+        Gate::authorize('delete', $task);
 
         $task->delete();
 
@@ -88,19 +89,19 @@ class FocusTaskController extends Controller
             return response()->json(['deleted' => true]);
         }
 
-        return back()->with('status', 'Tugas dihapus.');
+        return back()->with('status', 'Task deleted.');
     }
 
     /**
-     * Menyimpan daftar sub-task hasil pecahan Amo AI Coach ke database.
+     * Save the list of subtasks broken down by Amo AI Coach to the database.
      */
     public function storeSubtasksBatch(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
-            'parent_id'              => ['nullable', 'integer', 'exists:focus_tasks,id'],
-            'parent_title'           => ['nullable', 'string', 'max:255'],
-            'subtasks'               => ['required', 'array', 'min:1', 'max:15'],
-            'subtasks.*.title'       => ['required', 'string', 'max:255'],
+            'parent_id'                      => ['nullable', 'integer', 'exists:focus_tasks,id'],
+            'parent_title'                   => ['nullable', 'string', 'max:255'],
+            'subtasks'                       => ['required', 'array', 'min:1', 'max:15'],
+            'subtasks.*.title'               => ['required', 'string', 'max:255'],
             'subtasks.*.estimated_pomodoros' => ['nullable', 'integer', 'min:1', 'max:20'],
         ]);
 
@@ -154,6 +155,6 @@ class FocusTaskController extends Controller
             ], 201);
         }
 
-        return back()->with('status', 'Sub-task dari Amo berhasil ditambahkan.');
+        return back()->with('status', 'Subtasks from Amo successfully added.');
     }
 }
