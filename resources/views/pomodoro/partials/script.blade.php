@@ -17,6 +17,7 @@ function amowavePomodoro(config) {
         playlists: config.playlists || [],
         coachMessages: config.coachMessages || [],
         routes: config.routes,
+        pendingSwitchMode: null,
 
         // Confirmation & loading states
         coachClearing: false,
@@ -131,10 +132,56 @@ function amowavePomodoro(config) {
         // ================= TIMER CONTROLS =================
 
         switchMode(type) {
-            if (this.sessionType === type && !this.isRunning && !this.isPaused) return;
+            if (this.sessionType === type && !this.isRunning && !this.isPaused) {
+                return;
+            }
 
-            if (this.isRunning) {
+            // Cegat perpindahan dari mode mana pun (Focus, Short Break, Long Break) jika timer sedang aktif
+            if ((this.isRunning || this.isPaused) && type !== this.sessionType) {
+                this.pendingSwitchMode = type;
+                return;
+            }
+
+            this.executeModeSwitch(type);
+        },
+
+        async confirmModeSwitch() {
+            if (!this.pendingSwitchMode) {
+                return;
+            }
+
+            const targetMode = this.pendingSwitchMode;
+            this.pendingSwitchMode = null;
+
+            const activeId = this.sessionId;
+            this.executeModeSwitch(targetMode);
+
+            // Batalkan sesi di backend secara Optimistic UI
+            if (activeId && this.isAuthenticated) {
+                try {
+                    const url = this.routes.cancelSessionTemplate.replace('__ID__', activeId);
+                    await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': this.csrf,
+                        },
+                    });
+                } catch (e) {
+                    console.error('Failed to cancel previous session:', e);
+                }
+            }
+        },
+
+        cancelModeSwitch() {
+            this.pendingSwitchMode = null;
+        },
+
+        executeModeSwitch(type) {
+            if (this.timerInterval) {
                 clearInterval(this.timerInterval);
+                this.timerInterval = null;
             }
 
             this.isRunning = false;
@@ -146,6 +193,9 @@ function amowavePomodoro(config) {
                 this.sessionType = type;
                 this.remainingSeconds = (this.durations[type] || 25) * 60;
                 this.amoMood = type === 'focus' ? 'calm' : 'rest';
+                if (typeof this.updateDocumentTitle === 'function') {
+                    this.updateDocumentTitle();
+                }
                 this.timerSwitching = false;
             }, 150);
         },
