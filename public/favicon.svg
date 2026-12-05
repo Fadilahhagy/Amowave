@@ -1,0 +1,32 @@
+<svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+    
+    <circle cx="22" cy="30" r="4" fill="#7DD3FC" />
+    <circle cx="98" cy="26" r="3" fill="#38BDF8" />
+
+    
+    <path d="M18 68L24 64L22 71Z" fill="#0EA5E9" />
+    <path d="M102 64L96 60L98 67Z" fill="#0284C7" />
+
+    
+    <path d="M60 16C60 16 94 52 94 76C94 94.8823 78.7777 108 60 108C41.2223 108 26 94.8823 26 76C26 52 60 16 60 16Z" fill="url(#amoWaveGrad)" stroke="#0284C7" stroke-width="2.5" />
+
+    
+    <path d="M41 56C39 63 39 71 42 78" fill="none" stroke="#E0F2FE" stroke-width="4" stroke-linecap="round" opacity="0.85" />
+
+    
+    <circle cx="37" cy="76" r="4.2" fill="#F472B6" opacity="0.52" />
+    <circle cx="83" cy="76" r="4.2" fill="#F472B6" opacity="0.52" />
+
+    
+    <path d="M40 70C43 65 49 65 52 70" fill="none" stroke="#0C4A6E" stroke-width="3.2" stroke-linecap="round" />
+    <path d="M68 70C71 65 77 65 80 70" fill="none" stroke="#0C4A6E" stroke-width="3.2" stroke-linecap="round" />
+    <path d="M50 79C54 86 66 86 70 79" fill="none" stroke="#0C4A6E" stroke-width="3" stroke-linecap="round" />
+
+    <defs>
+        <linearGradient id="amoWaveGrad" x1="60" y1="16" x2="60" y2="108" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#38BDF8" />
+            <stop offset="65%" stop-color="#0EA5E9" />
+            <stop offset="100%" stop-color="#0284C7" />
+        </linearGradient>
+    </defs>
+</svg>
