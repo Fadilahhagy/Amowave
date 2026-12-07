@@ -825,16 +825,12 @@ function amowavePomodoro(config) {
             }
         },
 
-        async fetchJapanWallpapers(shuffle = false) {
+    async fetchJapanWallpapers(shuffle = false) {
             if (this.wallpapersLoading) return;
             this.wallpapersLoading = true;
 
-            if (shuffle) {
-                this.wallpaperPage = (this.wallpaperPage % 8) + 1;
-            }
-
             try {
-                const url = `${this.routes.japanWallpapers}?page=${this.wallpaperPage}`;
+                const url = `${this.routes.japanWallpapers}?_t=${Date.now()}`;
                 const res = await fetch(url, {
                     headers: { 'Accept': 'application/json' },
                 });

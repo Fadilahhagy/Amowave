@@ -163,7 +163,6 @@
 
                     <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-900/[0.06]">
                         <div>
-                            <p class="text-[10px] font-mono uppercase tracking-[0.16em] text-sky-600">Unsplash Free</p>
                             <h3 class="text-sm font-semibold tracking-tight text-slate-950">Japan Scenery</h3>
                         </div>
 

@@ -158,14 +158,15 @@ class PomodoroController extends Controller
             ]);
         }
 
-    public function japanWallpapers(Request $request): JsonResponse
+public function japanWallpapers(Request $request): JsonResponse
     {
-        $page = max(1, min(10, (int) $request->query('page', random_int(1, 5))));
-        $cacheKey = "amowave_japan_wallpapers_v2_p{$page}";
+        $limit = 6; // Selalu kembalikan tepat 6 wallpaper setiap kali generate
+        $page = random_int(1, 5); // Batasi ke page 1-5 agar stok gambar selalu penuh (24 item/page)
+        $cacheKey = "amowave_japan_pool_p{$page}";
 
-        $photos = Cache::get($cacheKey);
+        $pool = Cache::get($cacheKey);
 
-        if (empty($photos)) {
+        if (empty($pool)) {
             try {
                 $response = Http::timeout(8)
                     ->withHeaders([
@@ -174,17 +175,16 @@ class PomodoroController extends Controller
                     ])
                     ->get('https://wallhaven.cc/api/v1/search', [
                         'q' => 'japan scenery',
-                        'categories' => '100', // General only
-                        'purity' => '100',     // SFW only
+                        'categories' => '100',
+                        'purity' => '100',
                         'ratios' => '16x9,16x10',
                         'sorting' => 'favorites',
                         'page' => $page,
                     ]);
 
                 if ($response->successful()) {
-                    $photos = collect($response->json('data', []))
+                    $pool = collect($response->json('data', []))
                         ->filter(fn ($item) => !empty($item['path']) && !empty($item['thumbs']['large']))
-                        ->take(12)
                         ->map(fn ($item) => [
                             'id' => $item['id'],
                             'title' => 'Japan Scenery #' . strtoupper($item['id']),
@@ -196,55 +196,77 @@ class PomodoroController extends Controller
                         ->values()
                         ->all();
 
-                    if (!empty($photos)) {
-                        Cache::put($cacheKey, $photos, now()->addHours(6));
+                    if (!empty($pool)) {
+                        Cache::put($cacheKey, $pool, now()->addHours(6));
                     }
                 }
             } catch (\Throwable $e) {
-                $photos = [];
+                $pool = [];
             }
         }
 
-        // Curated free-license Japan photos from Unsplash as instant fallback
-        if (empty($photos)) {
-            $photos = [
-                [
-                    'id' => 'jp-fuji-mist',
-                    'title' => 'Mount Fuji Dawn',
-                    'thumb' => 'https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?auto=format&fit=crop&w=400&q=75',
-                    'url' => 'https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?auto=format&fit=crop&w=1920&q=85',
-                    'author' => 'JJ Ying',
-                    'link' => 'https://unsplash.com/s/photos/japan?license=free',
-                ],
-                [
-                    'id' => 'jp-kyoto-street',
-                    'title' => 'Kyoto Quiet Alley',
-                    'thumb' => 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=400&q=75',
-                    'url' => 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1920&q=85',
-                    'author' => 'Su San Lee',
-                    'link' => 'https://unsplash.com/s/photos/japan?license=free',
-                ],
-                [
-                    'id' => 'jp-arashiyama',
-                    'title' => 'Arashiyama Bamboo',
-                    'thumb' => 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=400&q=75',
-                    'url' => 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=1920&q=85',
-                    'author' => 'Jezael Melgoza',
-                    'link' => 'https://unsplash.com/s/photos/japan?license=free',
-                ],
-                [
-                    'id' => 'jp-torii-lake',
-                    'title' => 'Hakone Lakeside Torii',
-                    'thumb' => 'https://images.unsplash.com/photo-1528360983277-13d401cdc186?auto=format&fit=crop&w=400&q=75',
-                    'url' => 'https://images.unsplash.com/photo-1528360983277-13d401cdc186?auto=format&fit=crop&w=1920&q=85',
-                    'author' => 'Tianshu Liu',
-                    'link' => 'https://unsplash.com/s/photos/japan?license=free',
-                ],
-            ];
-        }
+        $fallbacks = [
+            [
+                'id' => 'jp-fuji-mist',
+                'title' => 'Mount Fuji Dawn',
+                'thumb' => 'https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?auto=format&fit=crop&w=400&q=75',
+                'url' => 'https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?auto=format&fit=crop&w=1920&q=85',
+                'author' => 'JJ Ying',
+                'link' => 'https://unsplash.com/s/photos/japan?license=free',
+            ],
+            [
+                'id' => 'jp-kyoto-street',
+                'title' => 'Kyoto Quiet Alley',
+                'thumb' => 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=400&q=75',
+                'url' => 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1920&q=85',
+                'author' => 'Su San Lee',
+                'link' => 'https://unsplash.com/s/photos/japan?license=free',
+            ],
+            [
+                'id' => 'jp-arashiyama',
+                'title' => 'Arashiyama Bamboo',
+                'thumb' => 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=400&q=75',
+                'url' => 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=1920&q=85',
+                'author' => 'Jezael Melgoza',
+                'link' => 'https://unsplash.com/s/photos/japan?license=free',
+            ],
+            [
+                'id' => 'jp-torii-lake',
+                'title' => 'Hakone Lakeside Torii',
+                'thumb' => 'https://images.unsplash.com/photo-1528360983277-13d401cdc186?auto=format&fit=crop&w=400&q=75',
+                'url' => 'https://images.unsplash.com/photo-1528360983277-13d401cdc186?auto=format&fit=crop&w=1920&q=85',
+                'author' => 'Tianshu Liu',
+                'link' => 'https://unsplash.com/s/photos/japan?license=free',
+            ],
+            [
+                'id' => 'jp-tokyo-rain',
+                'title' => 'Tokyo Evening Glow',
+                'thumb' => 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=400&q=75',
+                'url' => 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=1920&q=85',
+                'author' => 'Louie Martinez',
+                'link' => 'https://unsplash.com/s/photos/japan?license=free',
+            ],
+            [
+                'id' => 'jp-nara-pagoda',
+                'title' => 'Autumn Pagoda Mist',
+                'thumb' => 'https://images.unsplash.com/photo-1524413840807-0c3cb6fa808d?auto=format&fit=crop&w=400&q=75',
+                'url' => 'https://images.unsplash.com/photo-1524413840807-0c3cb6fa808d?auto=format&fit=crop&w=1920&q=85',
+                'author' => 'Sorasak',
+                'link' => 'https://unsplash.com/s/photos/japan?license=free',
+            ],
+        ];
+
+        // Acak pool dari API; jika kosong/kurang dari $limit, lengkapi dari fallbacks
+        $photos = collect($pool ?? [])
+            ->shuffle()
+            ->concat(collect($fallbacks)->shuffle())
+            ->unique('id')
+            ->take($limit)
+            ->values()
+            ->all();
 
         return response()->json([
             'photos' => $photos,
-        ]);
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 }
