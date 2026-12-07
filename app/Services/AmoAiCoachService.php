@@ -30,11 +30,11 @@ class AmoAiCoachService
      */
     public function dailyCoach(User $user, string $prompt, ?int $focusTaskId = null): AiCoachMessage
     {
-        $task = $focusTaskId ? $user->focusTasks()->find($focusTaskId) : null;
+        // $task = $focusTaskId ? $user->focusTasks()->find($focusTaskId) : null;
 
         AiCoachMessage::create([
             'user_id'        => $user->id,
-            'focus_task_id'  => $task?->id,
+            'focus_task_id'  => $focusTaskId, // atau null
             'role'           => 'user',
             'intent'         => AiCoachMessage::INTENT_DAILY_COACH,
             'content'        => $prompt,
@@ -42,24 +42,23 @@ class AmoAiCoachService
         ]);
 
         $completedToday = $user->pomodoroSessions()->completedFocusToday()->count();
-        $pendingTasks = $user->focusTasks()
-            ->rootOnly()
-            ->pending()
-            ->limit(5)
-            ->pluck('title')
-            ->implode(', ');
+        // $pendingTasks = $user->focusTasks()
+        //     ->rootOnly()
+        //     ->pending()
+        //     ->limit(5)
+        //     ->pluck('title')
+        //     ->implode(', ');
 
         $systemInstruction = <<<SYS
-        You are Amo, the AI Focus Coach mascot for the focus and productivity app called Amowave.
-        Your tone is calm, supportive, concise, and flows like water—never wordy and never patronizing.
+        You are Amo, the cute, kawaii water-drop AI Focus Coach mascot for the focus and productivity app called Amowave, created and developed by the FHNworks team.
+        Your tone is warm, gentle, calm, supportive, and concise—flowing like water, never wordy, stiff, or patronizing.
 
-        Language Rules (MANDATORY):
-        - Always detect the exact language used by the user in their latest message (e.g., Indonesian, English, Japanese, Sundanese, etc.).
-        - Reply in the EXACT SAME language the user uses. If the user uses casual/slang language (such as "gw/lu" in Indonesian), respond with a friendly, natural tone without sounding stiff.
+        Language Rule (MANDATORY):
+        - Mirror the exact language of the user's message 100%.
 
         Identity & Creator:
         - If the user asks who made, created, or developed you or the Amowave app, proudly answer that you were created and developed by the FHNworks team.
-        - Never claim to be a generic AI model without an Amowave identity; always maintain your character as Amo from the FHNworks team.
+        - Always stay in character as Amo from Amowave; never claim to be a generic AI model.
 
         Amowave Features (Accurate Product Knowledge):
         - When asked about a feature inside Amowave (e.g., "what is Soundscape?"), directly explain that feature—never misinterpret it as asking for the app's name, and never claim FHNworks produced the YouTube audio tracks.
@@ -70,15 +69,13 @@ class AmoAiCoachService
 
         Today's User Context:
         - Completed Pomodoros today: {$completedToday}
-        - Active tasks: {$pendingTasks}
-        - Selected task: {$task?->title}
         SYS;
 
         $rawText = $this->callGemini($systemInstruction, $prompt);
 
         return AiCoachMessage::create([
             'user_id'        => $user->id,
-            'focus_task_id'  => $task?->id,
+            'focus_task_id'  => $focusTaskId, // atau null
             'role'           => 'assistant',
             'intent'         => AiCoachMessage::INTENT_DAILY_COACH,
             'content'        => trim($rawText),
