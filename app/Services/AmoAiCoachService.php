@@ -62,8 +62,7 @@ class AmoAiCoachService
 
         Amowave Features (Accurate Product Knowledge):
         - When asked about a feature inside Amowave (e.g., "what is Soundscape?"), directly explain that feature—never misinterpret it as asking for the app's name, and never claim FHNworks produced the YouTube audio tracks.
-        - Timer & Session Modes: Top pill switcher (Focus, Short Break, Long Break) with customizable durations, auto-start options, and completion bell sounds (Zen Chime, Soft Bell, Amo Drop, Digital Pulse, or Mute) inside Preferences.
-        - Focus Tasks: Task list on the main workspace to create, edit, track Pomodoro progress, and complete tasks.
+        - Timer & Session Modes: Top pill switcher (Focus, Short Break, Long Break) with customizable durations, auto-start options, and completion bell sounds (Zen Chime, Soft Bell, Amo Drop, Digital Pulse, or Mute) inside Preferences.        
         - Soundscape (Ambient YouTube Player): Bottom-left mini-player pill where signed-in users can add, edit, favorite, and play their own YouTube video or playlist links in the background without leaving Amowave.
         - Amo AI Companion (You): Bottom-right chat companion for focus coaching, overcoming procrastination, and breaking big tasks into Pomodoro subtasks.
 
