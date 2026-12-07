@@ -101,14 +101,14 @@
     </div>
 
     {{-- TOPBAR: EDITORIAL SWISS HEADER --}}
-    <header class="w-full max-w-7xl mx-auto px-4 sm:px-10 pt-5 sm:pt-7 flex items-center justify-between gap-2 sm:gap-4 z-20">
+<header class="relative w-full max-w-7xl mx-auto px-3.5 sm:px-10 pt-4 sm:pt-7 flex items-center justify-between gap-1.5 sm:gap-4 z-20">
         {{-- Brand Wordmark --}}
-        <a href="{{ url('/') }}" class="group inline-flex items-center gap-3 focus:outline-none">
+        <a href="{{ url('/') }}" class="group inline-flex items-center gap-2 sm:gap-3 shrink-0 focus:outline-none">
             <div :class="hudDark ? 'bg-slate-900/50 border-white/15' : 'bg-white/80 border-slate-900/[0.08]'"
-                 class="w-10 h-10 sm:w-12 sm:h-12 rounded-full backdrop-blur-md border flex items-center justify-center transition-all duration-300 group-hover:scale-105">
-                <x-amo-mascot mood="calm" size="sm" class="w-8 h-8" />
+                 class="w-9 h-9 sm:w-12 sm:h-12 rounded-full backdrop-blur-md border flex items-center justify-center transition-all duration-300 group-hover:scale-105 shrink-0">
+                <x-amo-mascot mood="calm" size="sm" class="w-7 h-7 sm:w-8 sm:h-8" />
             </div>
-            <div class="flex flex-col leading-tight">
+            <div class="hidden sm:flex flex-col leading-tight">
                 <span :class="hudDark ? 'text-white drop-shadow-xs' : 'text-slate-900'"
                       class="font-semibold text-base tracking-[-0.02em] transition-colors">Amowave</span>
                 <span :class="hudDark ? 'text-white/75' : 'text-slate-400'"
@@ -117,24 +117,24 @@
         </a>
 
         {{-- Right Utility Cluster --}}
-        <div class="flex items-center gap-2 sm:gap-3">
+        <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {{-- Surface & Japan Wallpaper Picker --}}
-            <div class="relative" @click.outside="wallpaperPickerOpen = false">
+            <div class="sm:relative" @click.outside="wallpaperPickerOpen = false">
                 <div :class="hudDark ? 'bg-slate-950/55 border-white/15' : 'bg-white/80 border-slate-900/[0.08]'"
-                     class="flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md border transition-colors duration-300">
+                     class="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-full backdrop-blur-md border transition-colors duration-300">
                     <span :class="hudDark ? 'text-white/60' : 'text-slate-400'"
                           class="hidden md:inline text-[11px] font-mono uppercase tracking-[0.14em] mr-0.5 transition-colors">Surface</span>
 
                     {{-- 3 Original Amowave Themes --}}
                     <button type="button" @click="selectOriginalTheme('pure')" title="Pure Canvas"
                             :class="!bgPhoto && theme === 'pure' ? 'ring-1 ring-offset-2 ring-slate-900 scale-110' : 'opacity-65 hover:opacity-100'"
-                            class="w-3.5 h-3.5 rounded-full bg-white border border-slate-300 transition-all duration-200 cursor-pointer"></button>
+                            class="w-3.5 h-3.5 rounded-full bg-white border border-slate-300 transition-all duration-200 cursor-pointer shrink-0"></button>
                     <button type="button" @click="selectOriginalTheme('mist')" title="Mineral Mist"
                             :class="!bgPhoto && theme === 'mist' ? 'ring-1 ring-offset-2 ring-slate-900 scale-110' : 'opacity-65 hover:opacity-100'"
-                            class="w-3.5 h-3.5 rounded-full bg-slate-200 border border-slate-300 transition-all duration-200 cursor-pointer"></button>
+                            class="w-3.5 h-3.5 rounded-full bg-slate-200 border border-slate-300 transition-all duration-200 cursor-pointer shrink-0"></button>
                     <button type="button" @click="selectOriginalTheme('wave')" title="Tidal Sky"
                             :class="!bgPhoto && theme === 'wave' ? 'ring-1 ring-offset-2 ring-sky-600 scale-110' : 'opacity-65 hover:opacity-100'"
-                            class="w-3.5 h-3.5 rounded-full bg-sky-300 border border-sky-400 transition-all duration-200 cursor-pointer"></button>
+                            class="w-3.5 h-3.5 rounded-full bg-sky-300 border border-sky-400 transition-all duration-200 cursor-pointer shrink-0"></button>
 
                     <span :class="hudDark ? 'bg-white/15' : 'bg-slate-900/[0.08]'" class="h-3.5 w-px mx-0.5"></span>
 
@@ -159,7 +159,7 @@
                      x-transition:leave-start="opacity-100 translate-y-0 scale-100"
                      x-transition:leave-end="opacity-0 translate-y-1 scale-[0.98]"
                      x-cloak
-                     class="absolute right-0 mt-2.5 w-[320px] sm:w-[350px] bg-white/95 backdrop-blur-2xl rounded-3xl border border-slate-900/[0.08] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.18)] p-4 z-50 text-left">
+                     class="absolute left-3.5 right-3.5 sm:left-auto sm:right-0 mt-2.5 sm:w-[350px] bg-white/95 backdrop-blur-2xl rounded-3xl border border-slate-900/[0.08] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.18)] p-4 z-50 text-left">
 
                     <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-900/[0.06]">
                         <div>
@@ -231,7 +231,7 @@
                         </template>
                     </div>
 
-                    {{-- Unsplash Attribution Footer --}}
+                    {{-- Attribution Footer --}}
                     <div class="mt-3 pt-2 border-t border-slate-900/[0.05] flex items-center justify-between text-[10px] text-slate-400">
                         <span x-show="bgPhoto" class="truncate max-w-[190px]">
                             Photo by <span class="text-slate-600 font-medium" x-text="bgPhoto?.author"></span>
@@ -241,7 +241,7 @@
                            target="_blank"
                            rel="noopener noreferrer"
                            class="text-sky-600 hover:underline shrink-0">
-                            Unsplash ↗
+                            Source ↗
                         </a>
                     </div>
                 </div>
@@ -249,20 +249,24 @@
 
             @auth
                 <button type="button" @click="settingsOpen = true"
+                        title="Preferences"
                         :class="hudDark
                             ? 'bg-slate-950/55 hover:bg-slate-900/75 border-white/15 text-white'
                             : 'bg-white/80 hover:bg-white border-slate-900/[0.08] text-slate-700 hover:text-slate-950'"
-                        class="px-4 py-2 text-xs font-medium tracking-tight rounded-full backdrop-blur-md border transition-all duration-200 cursor-pointer">
-                    Preferences
+                        class="inline-flex items-center justify-center gap-1.5 p-2 sm:px-4 sm:py-2 text-xs font-medium tracking-tight rounded-full backdrop-blur-md border transition-all duration-200 cursor-pointer shrink-0">
+                    <x-lucide-sliders-horizontal class="w-3.5 h-3.5 sm:hidden pointer-events-none" />
+                    <span class="hidden sm:inline">Preferences</span>
                 </button>
-                <form method="POST" action="{{ route('logout') }}">
+                <form method="POST" action="{{ route('logout') }}" class="shrink-0">
                     @csrf
                     <button type="submit"
+                            title="Sign Out"
                             :class="hudDark
                                 ? 'text-white/85 hover:text-white hover:bg-white/15 drop-shadow-xs'
                                 : 'text-slate-500 hover:text-slate-900 hover:bg-slate-900/[0.04]'"
-                            class="px-3.5 py-2 text-xs font-medium tracking-tight rounded-full transition-colors cursor-pointer">
-                        Sign Out
+                            class="inline-flex items-center justify-center gap-1.5 p-2 sm:px-3.5 sm:py-2 text-xs font-medium tracking-tight rounded-full transition-colors cursor-pointer">
+                        <x-lucide-log-out class="w-3.5 h-3.5 sm:hidden pointer-events-none" />
+                        <span class="hidden sm:inline">Sign Out</span>
                     </button>
                 </form>
             @else
@@ -270,14 +274,14 @@
                    :class="hudDark
                        ? 'text-white/85 hover:text-white hover:bg-white/15 drop-shadow-xs'
                        : 'text-slate-600 hover:text-slate-950'"
-                   class="px-4 py-2 text-xs font-medium tracking-tight rounded-full transition-colors">
+                   class="px-2.5 sm:px-4 py-1.5 sm:py-2 text-xs font-medium tracking-tight rounded-full transition-colors whitespace-nowrap shrink-0">
                     Sign In
                 </a>
                 <a href="{{ route('register') }}"
                    :class="hudDark
                        ? 'bg-white hover:bg-slate-100 text-slate-950'
                        : 'bg-slate-900 hover:bg-slate-800 text-white'"
-                   class="px-5 py-2 text-xs font-medium tracking-tight rounded-full transition-all duration-200">
+                   class="px-3.5 sm:px-5 py-1.5 sm:py-2 text-xs font-medium tracking-tight rounded-full transition-all duration-200 whitespace-nowrap shrink-0">
                     Get Started
                 </a>
             @endauth
